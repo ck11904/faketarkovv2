@@ -17,7 +17,7 @@ const SKILLS = {
 for (const k in SKILLS) if (SKILLS[k].w) SKILLS[k].fx = k => [`後座力 -${pc(.25 * k)}`, `換彈時間 -${pc(.2 * k)}`, `腰射散布 -${pc(.2 * k)}`];
 const skNeed = l => 16 + l * 7; // 升到下一級所需
 function skLv(x) { let l = 0; while (l < SKMAX && x >= skNeed(l)) { x -= skNeed(l); l++; } return { l, r: l >= SKMAX ? 1 : x / skNeed(l), x, n: skNeed(l) }; }
-const gunClass = t => { const d = IT[t]; return d.pistol ? 'pistol' : d.cal === '12' ? 'shotgun' : ['dmr', 'sr'].includes(d.gt) || t === 'sks' ? 'dmr' : d.gt === 'smg' ? 'smg' : d.gt === 'lmg' ? 'lmg' : 'rifle'; };
+const gunClass = t => { const d = IT[t]; return d.pistol ? 'pistol' : SHOT(d.cal) ? 'shotgun' : ['dmr', 'sr'].includes(d.gt) || t === 'sks' ? 'dmr' : d.gt === 'smg' ? 'smg' : d.gt === 'lmg' ? 'lmg' : 'rifle'; };
 const MASTER = [[0, '生疏'], [120, '熟悉'], [420, '熟練'], [1000, '精通']]; const gmTier = t => { const x = (S.gmx || {})[t] || 0; let r = 0; MASTER.forEach((m, i) => { if (x >= m[0]) r = i; }); return r; };
 const SK = {
   c: {}, sess: {},
