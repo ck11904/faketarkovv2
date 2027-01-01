@@ -24,7 +24,7 @@ const Rec = {
   const t0 = P.tri; P.tri = function (a, b, c) { const r = t0.call(this, a, b, c); if (REC && !RDEP && !this.nosol) Rec.tri(this, a, b, c); return r; }; }
 // 執行 fn 並把期間畫出的形體收成一組實體；期間新增的碰撞箱改為只擋角色（wk）
 function solid(w, fn, o = {}) {
-  if (REC && !REC.loose) return fn(); const up = REC, n0 = w.bx.length, me = { P: [] }; REC = me; let r; try { r = fn(); } finally { REC = up; } let f = -1, any = 0; for (let i = n0; i < w.bx.length; i++) { const B = w.bx[i]; B.sl = 1; if (B.door || B.gl) continue; B.wk = 1; f &= B.f; any = 1; } f = any ? f & (F_SEE | F_THIN | F_NOSHOT) : o.f === undefined ? F_SEE : o.f; if (!(f & F_NOSHOT) && me.P.length) w.solidAdd(me.P, f); return r;
+  if (REC && !REC.loose) return fn(); const up = REC, n0 = w.bx.length, me = { P: [] }; REC = me; let r; try { r = fn(); } finally { REC = up; } let f = -1, any = 0; for (let i = n0; i < w.bx.length; i++) { const B = w.bx[i]; B.sl = 1; if (B.door || B.gl || B.keep) continue; B.wk = 1; f &= B.f; any = 1; } f = any ? f & (F_SEE | F_THIN | F_NOSHOT) : o.f === undefined ? F_SEE : o.f; if (!(f & F_NOSHOT) && me.P.length) w.solidAdd(me.P, f); return r;
 }
 // 整張地圖：沒有包成道具的零散構件（女兒牆、煙囪、水管、機台、欄杆…）也要擋子彈
 function solidMap(w, fn) {

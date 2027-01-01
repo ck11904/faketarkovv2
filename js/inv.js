@@ -1,6 +1,6 @@
 'use strict';
 // ═════════ 物品實例、格狀容器、存檔 ═════════
-const VER = '1.4.0', SKEY = 'rustport_save_v1';
+const VER = '1.5.0', SKEY = 'rustport_save_v1';
 let UID = 1;
 const PL = ['pf', 'pb'];
 function mk(t, o = {}) { const d = IT[t], i = { id: UID++, t, x: 0, y: 0, r: 0 }; if (d.cat === 'ammo' || d.max) i.n = o.n || 1; if (d.cat === 'gun') { i.d = i.md = 100; i.parts = {}; i.as = 1; i.ch = null; if (d.fam === 'int') i.int = []; } if (d.cat === 'mag') i.ammo = []; if (d.dur) i.d = i.md = d.dur; if (d.g) i.g = d.g.map(() => []); if (d.cat === 'med') i.u = d.hp || d.uses; if (d.cat === 'drug' || d.cat === 'food' || d.cat === 'key') i.u = d.uses; return Object.assign(i, o); }

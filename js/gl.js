@@ -43,7 +43,7 @@ const vlerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2],
 const basis = (x, y, z, p) => new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]);
 
 // ───────────────────────── 材質層 ─────────────────────────
-const TX = {}; 'plain grass dirt asphalt concrete brick plaster planks corrug bark leaf conifer tile fabric gunmetal polymer skin rust walnut marble litter crate chain webbing rooftile carpet sign0 sign1 sign2 hole blood bush wallpaper mark mark2'.split(' ').forEach((n, i) => TX[n] = i);
+const TX = {}; 'plain grass dirt asphalt concrete brick plaster planks corrug bark leaf conifer tile fabric gunmetal polymer skin rust walnut marble litter crate chain webbing rooftile carpet sign0 sign1 sign2 hole blood bush wallpaper mark mark2 sign3'.split(' ').forEach((n, i) => TX[n] = i);
 const TXN = Object.keys(TX).length;
 const TEXGEN = {
   plain: `h=fbm(uv,32.,4)*.4; c=vec3(.93)+.07*(h-.2); r=.9;`,
@@ -395,7 +395,7 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
   scene(S, fb, W, H) {
     const gl = this.gl;
     // 主場景
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.depthRange(.06, 1); const F = this.frustum(S.vp); const far = (m, d) => hyp(m.ctr[0] - S.cam[0], m.ctr[2] - S.cam[2]) - m.rad < d;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.depthRange(.06, 1); const F = this.frustum(S.vp); const fz = Math.max(1, hyp(S.vp[1], S.vp[5], S.vp[9]) / 1.7), far = (m, d) => hyp(m.ctr[0] - S.cam[0], m.ctr[2] - S.cam[2]) - m.rad < d * fz;
     let P = this.prog('WORLD'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const m of S.world) if (this.vis(F, m.ctr, m.rad) && (!m.maxd || far(m, m.maxd))) this.draw(m);
     P = this.prog('DYN'); this.common(P, S); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); }
     if (S.skin.length) { P = this.prog('SKIN'); this.common(P, S); for (const d of S.skin) if (this.vis(F, d.ctr, 1.4)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } }
@@ -417,7 +417,7 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
     for (let i = 0; i < 2; i++) {
       if (i === 1 && this.fr % 6 !== 1 && !S.fresh) continue; const R = i ? this.q.shR1 : this.q.shR0, D = 260; const L = S.env.sun, z = L, x = vnorm(vcross(Math.abs(L[1]) > .99 ? [1, 0, 0] : [0, 1, 0], z)), y = vcross(z, x); let c = vadd(S.cam, vmul([S.fwd[0], 0, S.fwd[2]], R * .55)); const tx = 2 * R / this.ssz; const a = Math.round(vdot(c, x) / tx) * tx, b = Math.round(vdot(c, y) / tx) * tx, d = Math.round(vdot(c, z)); c = vadd(vadd(vmul(x, a), vmul(y, b)), vmul(z, d)); const lv = M4.inv(basis(x, y, z, vadd(c, vmul(z, D)))); const lp = M4.ortho(R, R, 1, D * 2); const vp = M4.mul(lp, lv); this.sM[i] = vp; const F = this.frustum(vp);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.sF[i]); gl.viewport(0, 0, this.ssz, this.ssz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.disable(gl.CULL_FACE); const s2 = { ...S, vp };
-      let P = this.prog('SHADOW WORLD CUT'); this.common(P, s2); for (const m of S.world) if (this.vis(F, m.ctr, m.rad)) this.draw(m); if (S.terrain && i) for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) this.draw(m);
+      let P = this.prog('SHADOW WORLD CUT'); this.common(P, s2); for (const m of S.world) if (!m.maxd && this.vis(F, m.ctr, m.rad)) this.draw(m); if (S.terrain && i) for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) this.draw(m);
       P = this.prog('SHADOW INST CUT'); this.common(P, s2); for (const m of S.inst) if (m.cast !== 0 && this.vis(F, m.ictr, m.irad) && (i || !m.far)) this.draw(m);
       P = this.prog('SHADOW DYN CUT'); this.common(P, s2); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); } if (S.skin.length) { P = this.prog('SHADOW SKIN CUT'); this.common(P, s2); for (const d of S.skin) if (!d.self && this.vis(F, d.ctr, 1.5)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } } gl.disable(gl.POLYGON_OFFSET_FILL);
     }
