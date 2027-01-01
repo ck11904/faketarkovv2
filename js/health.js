@@ -20,6 +20,18 @@ Object.assign(UI, {
   },
 });
 {
-  const pg = UI.raidInv; UI.raidInv = function () { const pc = this.paneCarry; const me = this; this.paneCarry = function () { return me.paneHealth() + pc.call(me); }; const r = $('#rinv [data-scr=health]'), y = r ? r.scrollTop : 0; try { pg.call(this); } finally { this.paneCarry = pc; } const q = $('#rinv [data-scr=health]'); if (q) q.scrollTop = y; this.hTick(); };
+  // 背包與健康是兩個分頁；打開容器時一律回到背包頁
+  const pg = UI.raidInv, oi = UI.openInv, ck = UI.click; UI.openInv = function (...a) { this.rtab = 'bag'; return oi.apply(this, a); };
+  const seg = t => `<div class="seg rt" role="tablist"><button role="tab" data-rt="bag" class="${t === 'hp' ? '' : 'on'}" aria-selected="${t !== 'hp'}">背包</button><button role="tab" data-rt="hp" class="${t === 'hp' ? 'on' : ''}" aria-selected="${t === 'hp'}">健康${UI.hBad() ? '<i></i>' : ''}</button></div>`;
+  Object.assign(UI, {
+    hBad() { const p = RD.p; return !!p && ZONES.some(z => p.hp[z] <= 0 || p.hb[z] || p.lb[z] || p.fx[z] || p.hp[z] / p.mx[z] < .35); },
+    // 身上的醫療品、藥劑與飲食，可直接使用
+    paneMeds() { const L = carry(S).flatMap(c => c.items).filter(i => ['med', 'drug', 'food'].includes(IT[i.t].cat)), N = { med: '醫療', drug: '藥劑', food: '飲食' }; const tx = d => d.cat === 'food' ? [d.en ? `飽食 ${d.en > 0 ? '+' : ''}${d.en}` : '', d.wa ? `水分 ${d.wa > 0 ? '+' : ''}${d.wa}` : ''].filter(Boolean).join('　') : d.d || ''; return `<section class="pane meds" data-scr="meds"><h2>可用物品 <small>${L.length} 件</small></h2>${L.length ? ['med', 'drug', 'food'].map(k => { const Q = L.filter(i => IT[i.t].cat === k); return Q.length ? `<h3>${N[k]}</h3><div class="ml">${Q.map(i => { const d = IT[i.t], n = d.hp ? Math.round(i.u) + ' 點' : d.uses > 1 ? `${i.u}/${d.uses} 次` : ''; return `<button data-hu="${i.id}">${imgOf(i)}<span><b>${esc(shortN(i.t))}</b><small>${n}${n && tx(d) ? '　' : ''}${esc(tx(d))}</small></span><em>使用</em></button>`; }).join('')}</div>` : ''; }).join('') : '<p class="mut">身上沒有醫療品或飲食</p>'}</section>`; },
+    raidInv() {
+      if (RD.range || this.rtab !== 'hp') { pg.call(this); if (!RD.range) { const b = $('#rinv .rhead b'); if (b) b.outerHTML = seg('bag'); } return; }
+      this.ctx = 'raid'; this.GR = []; this.reg.clear(); const y = [...document.querySelectorAll('#rinv .hpage [data-scr]')].map(e => e.scrollTop); $('#rinv').innerHTML = `<div class="rhead">${seg('hp')}<span class="sp"></span><button data-a="closeinv">關閉</button></div><div class="inv hpage">${this.paneHealth()}${this.paneMeds()}</div>`; [...document.querySelectorAll('#rinv .hpage [data-scr]')].forEach((e, i) => { if (y[i]) e.scrollTop = y[i]; }); this.hTick();
+    },
+    click(e) { const t = e.target.closest('[data-rt]'); if (t && RAIDING) { this.rtab = t.dataset.rt; this.bag = null; this.snd(); this.closeMenu(); return this.raidInv(); } const u = e.target.closest('[data-hu]'); if (u && RAIDING) { const i = carry(S).flatMap(c => c.items).find(q => q.id === +u.dataset.hu); if (i) { this.closeInv(); RD.useItem(i); } return; } return ck.call(this, e); },
+  });
   const hd = RD.hud; RD.hud = function (dt) { hd.call(this, dt); if (!RAIDING || !UI.open || this.range) return; this.hpT = (this.hpT || 0) - dt; if (this.hpT < 0) { this.hpT = .15; UI.hTick(); } };
 }

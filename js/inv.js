@@ -1,6 +1,6 @@
 'use strict';
 // ═════════ 物品實例、格狀容器、存檔 ═════════
-const VER = '1.6.0', SKEY = 'rustport_save_v1';
+const VER = '1.7.0', SKEY = 'rustport_save_v1';
 let UID = 1;
 const PL = ['pf', 'pb'];
 function mk(t, o = {}) { const d = IT[t], i = { id: UID++, t, x: 0, y: 0, r: 0 }; if (d.cat === 'ammo' || d.max) i.n = o.n || 1; if (d.cat === 'gun') { i.d = i.md = 100; i.parts = {}; i.as = 1; i.ch = null; if (d.fam === 'int') i.int = []; } if (d.cat === 'mag') i.ammo = []; if (d.dur) i.d = i.md = d.dur; if (d.g) i.g = d.g.map(() => []); if (d.cat === 'med') i.u = d.hp || d.uses; if (d.cat === 'drug' || d.cat === 'food' || d.cat === 'key') i.u = d.uses; return Object.assign(i, o); }
@@ -9,9 +9,9 @@ const mkGun = (t, o = {}) => { const g = mk(t, o); g.parts = { ...FAC[t], ...(o.
 // 缺少的必要零件（缺了不能擊發）；缺少的原廠零件
 const gunNeed = it => { const d = IT[it.t], P = it.parts || {}; return ['bar', ...(d.sl.grip ? ['grip'] : []), ...(d.rq || [])].filter(s => !P[s]); }, facMiss = it => Object.keys(FAC[it.t]).filter(s => !(it.parts || {})[s]);
 const fillMag = (m, a, n) => { const d = IT[m.t]; m.ammo = Array(Math.min(n || d.cap, d.cap)).fill(a); return m; };
-const iw = it => it.r ? IT[it.t].h : IT[it.t].w, ih = it => it.r ? IT[it.t].w : IT[it.t].h;
-const fits = (W, H, L, it, x, y, r = it.r) => { const d = IT[it.t], w = r ? d.h : d.w, h = r ? d.w : d.h; if (x < 0 || y < 0 || x + w > W || y + h > H) return false; for (const o of L) if (o !== it && x < o.x + iw(o) && x + w > o.x && y < o.y + ih(o) && y + h > o.y) return false; return true; };
-function spotIn(W, H, L, it) { const d = IT[it.t]; for (const r of d.w === d.h ? [0] : [0, 1]) { const w = r ? d.h : d.w, h = r ? d.w : d.h; for (let y = 0; y <= H - h; y++)for (let x = 0; x <= W - w; x++)if (fits(W, H, L, it, x, y, r)) return { x, y, r }; } return null; }
+const iw = it => { const d = idim(it); return it.r ? d.h : d.w; }, ih = it => { const d = idim(it); return it.r ? d.w : d.h; };
+const fits = (W, H, L, it, x, y, r = it.r) => { const d = idim(it), w = r ? d.h : d.w, h = r ? d.w : d.h; if (x < 0 || y < 0 || x + w > W || y + h > H) return false; for (const o of L) if (o !== it && x < o.x + iw(o) && x + w > o.x && y < o.y + ih(o) && y + h > o.y) return false; return true; };
+function spotIn(W, H, L, it) { const d = idim(it); for (const r of d.w === d.h ? [0] : [0, 1]) { const w = r ? d.h : d.w, h = r ? d.w : d.h; for (let y = 0; y <= H - h; y++)for (let x = 0; x <= W - w; x++)if (fits(W, H, L, it, x, y, r)) return { x, y, r }; } return null; }
 const canStack = (a, b) => a.t === b.t && a !== b && IT[a.t].max && !IT[a.t].g;
 function putIn(W, H, L, it) { const mx = IT[it.t].max; if (mx) for (const o of L) if (canStack(o, it) && o.n < mx) { const q = Math.min(mx - o.n, it.n); o.n += q; it.n -= q; if (!it.n) return true; } const s = spotIn(W, H, L, it); if (!s) return false; Object.assign(it, s); L.push(it); return true; }
 const contains = (c, it) => c === it || (c.g || []).some(g => g.some(o => contains(o, it)));

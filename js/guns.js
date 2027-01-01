@@ -270,15 +270,16 @@ function buttPad(k, p) { const b = k.b, f = b.f; let x0 = 1e9; for (let i = 0; i
   k.P([[xa - q, y0 + .2, .9], [xa, y0 - .25, .2], [xa, y1 + .25, .2], [xa - q + .2, y1, .9]], w + .25, .5); k.b.c = k.b.c.map(v => v * .7); const n = Math.floor((y1 - y0) / 1.25); for (let i = 1; i < n; i++)k.R(xa - q - .06, xa - q + .5, y0 + i * 1.25, y0 + i * 1.25 + .5, w - .5, .06); if (q > 2) for (let i = 0; i < 5; i++)k.R(xa - q + .8, xa - .5, y0 + (i + .7) / 5.4 * (y1 - y0), y0 + (i + 1) / 5.4 * (y1 - y0), w + .32, .05); }
 // 組合整把槍：parts = {slot: tid}
 function buildGun(tid, parts = {}) {
-  const o = IT[tid], k = new GK(); const A = GUNB[GUNFN[tid]](k, o, parts); let sight = null; const sp = parts.sight && IT[parts.sight];
+  const o = IT[tid], k0 = new GK(), A = GUNB[GUNFN[tid]](k0, o, parts), k = A.hinge ? new GK() : k0; let sight = null; // 中折式：外掛零件都裝在槍管上，跟著槍管一起折開
+  const sp = parts.sight && IT[parts.sight];
   const cv = parts.mount && IT[parts.mount].m === 'cover'; if (cv) { k.alu(.25); k.E([[-1.62, 1.1], [1.62, 1.1], [1.62, 2.1, .4], [1.15, 3.25, .4], [-1.15, 3.25, .4], [-1.62, 2.1, .4]], -8.2, 15.6, .14); k.rail(-8, 15.4, 4.1); A.dove = [-1, 3.4]; } else if (parts.mount && A.dove) PART_DEF.mount(k, A.dove[0], sp ? A.dove[1] + .7 : Math.max(A.dove[1] + .7, A.iron.y + 2.5)); // 只裝側軌座時抬高，讓機瞄從下方看得過去
   if (A.railHg && parts.hg && !IT[parts.hg].nat) { const q = A.railHg; for (const s of ['railb', 'rails']) if (parts[s]) { const L = IT[parts[s]].len * .95, x = s === 'railb' ? q.x : q.s; k.alu(.27); s === 'railb' ? k.rail(x - L / 2, x + L / 2, q.cy - q.yb, 'b', q.cy) : k.rail(x - L / 2, x + L / 2, q.z, 'r', q.cy); } }
   if (sp && !A.sightOnBolt) { let r = A.rail; if (A.dove) r = parts.mount ? [A.dove[0], A.dove[1] + .7] : A.dove; if (A.claw) { k.alu(.25); k.R(-5, 4, 2.2, 2.9, 3.4, .2); for (const s of [-1, 1]) k.P([[-3.5, 2.6], [2.5, 2.6], [1.8, .6], [-2.8, .6]], .35, .08, s * 1.95); k.rail(-5, 4, 3.3); } const back = sp.m === 'acog' ? -1 : 0; sight = PART_DEF.sight(k, sp, r[0] + back, r[1]); } else if (sp) sight = { y: A.rail[1] + 1.8, ex: -38, r: 1.05 };
   if (parts.fg && A.railHg && !A.railHg.nofg) { PART_DEF.fg(k, IT[parts.fg], A.railHg.x + (IT[parts.fg].m === 'bipod' ? 3 : 0), A.railHg.yb); const f = IT[parts.fg].m; if (f !== 'bipod') A.lh = [A.railHg.x, A.railHg.yb - (f === 'afg' ? 1.4 : 4)]; if (f !== 'afg' && f !== 'bipod') A.lhPose = 'grip'; A.fgOn = 1; }
   if (parts.tac && A.railHg) PART_DEF.tac(k, IT[parts.tac], A.railHg.s, A.railHg.cy, A.railHg.z, A.railHg.under);
-  if (parts.pad) buttPad(k, IT[parts.pad]); A.body = k.done(); A.sight = sight; A.tacP = A.railHg ? [A.railHg.s + 6, A.railHg.cy, A.railHg.z + 2] : [20, 0, 0]; return A;
+  if (parts.pad) buttPad(k0, IT[parts.pad]); if (k !== k0) { const q = k.done(); if (q.ni) A.bolt.append(q); } A.body = k0.done(); A.sight = sight; A.tacP = A.railHg ? [A.railHg.s + 6, A.railHg.cy, A.railHg.z + 2] : [20, 0, 0]; return A;
 }
-const gunParts = it => { const o = {}; for (const s in it.parts || {}) if (it.parts[s]) o[s] = it.parts[s]; return o; };
+let gunParts = it => { const o = {}; for (const s in it.parts || {}) if (it.parts[s]) o[s] = it.parts[s]; return o; };
 // 產生槍枝網格組（快取）
 const GUNCACHE = new Map();
 function gunMeshes(it) { const pr = gunParts(it), key = it.t + '|' + Object.keys(pr).sort().map(s => s + ':' + pr[s]).join(','); let g = GUNCACHE.get(key); if (!g) { const A = buildGun(it.t, pr); g = { A, body: G.mesh(A.body), bolt: A.bolt && G.mesh(A.bolt), lever: A.lever && G.mesh(A.lever) }; GUNCACHE.set(key, g); if (GUNCACHE.size > 90) { const [k0, v] = GUNCACHE.entries().next().value; GUNCACHE.delete(k0); } } return g; }

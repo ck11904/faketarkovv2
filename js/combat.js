@@ -5,7 +5,7 @@ const GER = { akm: 380, ak74m: 500, aks74u: 300, ak104: 300, m4a1: 500, hk416: 5
 // 超過有效射程後，傷害與穿甲逐步下降，最低剩三成
 const erK = (d, er) => !er || d <= er ? 1 : Math.max(.3, 1 - (d - er) / er * .7);
 // 擊發威力：彈頭質量（公克）與各槍槍管長度帶來的初速係數（相對彈藥標稱初速），換算槍口動能（焦耳）
-const MASS = { '545': 3.4, '556': 4, '762x39': 7.9, '762x51': 9.5, '762x54': 9.7, '9x19': 7.5, '45': 14.9, '9x18': 6.1, '762x25': 5.5, '57': 2, '46': 2, '9x39': 16.2, '300': 8, '338': 16.2, '50ae': 19.4, '357': 10.2, '12': 3.4, '20': 2.5, '127': 33, '308me': 10.4, '68': 8.7, '93': 17.4, '366': 13.5 }, MASSX = { '366gek': 15.5, '366eko': 7.3, '68hyb': 7.3, '308mf': 9.1, '20b62': 1.4, '20slug': 24, '20fl': .6, '127psa': 7, '127psb': 17.9, x39us: 12.5, '300sub': 14.3, '9sub': 9.5, '556mk262': 5, '12slug': 28, '12ap': 25, '12fl': .6, '9pbp': 4.1, '9pst': 5.3, '9x18pbm': 3.7, '57ss197': 2.6 };
+const MASS = { '545': 3.4, '556': 4, '762x39': 7.9, '762x51': 9.5, '762x54': 9.7, '9x19': 7.5, '45': 14.9, '9x18': 6.1, '762x25': 5.5, '57': 2, '46': 2, '9x39': 16.2, '300': 8, '338': 16.2, '50ae': 19.4, '357': 10.2, '12': 3.4, '20': 2.5, '127': 33, '308me': 10.4, '68': 8.7, '93': 17.4, '366': 13.5 }, MASSX = { '366gek': 15.5, '366eko': 7.3, '68hyb': 7.3, '308mf': 9.1, '20b62': 1.4, '20slug': 24, '20fl': .6, '127psa': 7, '127psb': 17.9, x39us: 12.5, '300sub': 14.3, '9sub': 9.5, '556mk262': 5, '12slug': 28, '12ap': 25, '12rip': 27.5, '12fl': .6, '9pbp': 4.1, '9pst': 5.3, '9x18pbm': 3.7, '57ss197': 2.6 };
 const GBV = { aks74u: .835, ak105: .94, ak104: .93, m4a1: .945, hk416: .945, mk18: .86, g36c: .80, m249: .93, mcx: .96, scarh: .93, hk417: .93, sr25: .97, sks: 1.02, mosin: 1.03, sv98: 1.02, sr3m: .96, mp5: 1.05, vityaz: 1.05, mpx: 1.03, uzi: 1.05, ump: 1.05, vector: 1.01, ppsh: 1.13, pp91: 1.05, aps: 1.06, glock: .98, p226: .98, usp: .98, fn57: .90, mp43: 1.03, toz: .91, g18c: .98, apb: .92, pb: .92, rhino: .95, rsh12: .97, dvl: .94, sa58: .93, mdr: .96, mdr762: .94, rfb: .96, a9a91: .95, g28: .94, mp9: 1.02 };
 {
   const gs0 = gunStats; gunStats = it => { const s = gs0(it), d = IT[it.t], am = IT[it.ch || (it.mag && it.mag.ammo[it.mag.ammo.length - 1]) || (it.int && it.int[it.int.length - 1])]; let e = (GER[it.t] || 200) * Math.pow(s.vk || 1, 1.5) * Math.pow(clamp(d.moa * (1 + (1 - it.d / 100) * .7) / Math.max(.1, s.moa), .4, 2.4), .35); if (am) { if (SHOT(d.cal) && am.pel === 1) e *= 2.2; else if (d.cal !== '9x39' && am.vel < 340 && e > 200) e = 200; } s.er = Math.round(e / 5) * 5; const a2 = am || IT[AMMO_BY_CAL[d.cal][0]]; s.vf = +((s.vk || 1) * (GBV[it.t] || 1)).toFixed(4); s.pk = clamp(Math.pow(s.vf, 1.6), .55, 1.3); s.pw = Math.round(.0005 * (MASSX[a2.id] || MASS[d.cal] || 5) * a2.pel * Math.pow(a2.vel * s.vf, 2) / 5) * 5; return s; };
@@ -67,7 +67,7 @@ Object.assign(RD, {
   nadeAct(dt) {
     const a = this.act, p = this.p; a.t += dt; if (a.tt === undefined) { if (UI.open) { this.act = null; return; } if (a.t > .3 && !a.pin) { a.pin = 1; AU.play('pin', null, { v: .7 }); } if (a.t >= a.d && a.rel) a.tt = 0; return; }
     a.tt += dt; if (a.tt > .13 && !a.done) {
-      a.done = 1; const low = this.inp.ads || this.adsTg, pw = (low ? 7.5 : 18) * [1, .9, .62][p.st] * (1 - .25 * this.armBad()) * (1 + .12 * SK.k('str')), f = this.fwd, v = [f[0] * pw + p.vel[0] * .8, f[1] * pw + (low ? 1.6 : 3.4), f[2] * pw + p.vel[1] * .8]; let o = vadd(this.cam, vadd(vmul(f, .35), vadd(vmul(this.rt, .18), vmul(this.up, .05)))); if (!this.w.los(this.cam, o)) o = [...this.cam]; this.nadeAdd(a.it.t, o, v, 'p'); if (!a.it.free) takeOut(S, a.it); AU.play('cloth', null, { v: .8 }); this.hudGun();
+      a.done = 1; const low = this.inp.ads || this.adsTg, pw = (low ? 7.5 : 18) * [1, .9, .62][p.st] * (1 - .25 * this.armBad()) * (1 + .12 * SK.k('str')), f = this.fwd, v = [f[0] * pw + p.vel[0] * .8, f[1] * pw + (low ? 1.6 : 3.4), f[2] * pw + p.vel[1] * .8]; let o = vadd(this.cam, vadd(vmul(f, .35), vadd(vmul(this.rt, .18), vmul(this.up, .05)))); if (!this.w.los(this.cam, o)) o = [...this.cam]; this.nadeAdd(a.it.t, o, v, 'p'); if (!a.it.free) this.takeAny(a.it); AU.play('cloth', null, { v: .8 }); this.hudGun();
     } if (a.tt > .42) { this.act = null; const s = this.cur; if (S.eq[s]) this.equip(s); }
   },
   nadeAdd(t, p, v, own) { const d = IT[t]; this.nds.push({ t, d, p: [...p], v: [...v], own, f: d.fuse, age: 0, q: M4.id(), ax: vnorm([rnd(-1, 1), rnd(-.3, .3), rnd(-1, 1)]), w: rnd(8, 15), M: M4.t(...p) }); },
@@ -81,7 +81,13 @@ Object.assign(RD, {
       // 敵人閃避玩家的破片彈
       if (n.own === 'p' && n.d.gt === 'frag' && !n.warn && n.age > .9) { n.warn = 1; for (const a of this.ai) { if (a.dead || a.dummy || a.bt > this.t) continue; const d = hyp(...vsub(a.pos, n.p)); if (d < 8 && w.los(vadd(a.pos, [0, 1.5, 0]), vadd(n.p, [0, .12, 0]))) { VO.say(a, 'nadeup', 3); if (Math.random() < .35 + a.skill) { const g = vnorm([a.pos[0] - n.p[0] + rnd(-.3, .3), 0, a.pos[2] - n.p[2] + rnd(-.3, .3)]); a.pcd = 0; this.go(a, [a.pos[0] + g[0] * 9, a.pos[1], a.pos[2] + g[2] * 9], true); a.mv = 3; } } } }
     } this.nds = this.nds.filter(n => !n.end || n.stay > 0);
-    for (const s of this.smk) { s.t += dt; s.r = s.R * smooth(0, 7, s.t) * (s.t > s.l - 6 ? clamp((s.l - s.t) / 6) : 1); s.e -= dt; if (s.t < s.l - 9 && s.e <= 0) { s.e = s.t < 6 ? .16 : .8; const a = rnd(TAU), q = s.t < 6 ? .4 : rnd(.5, 3.2); this.par.push({ p: [s.p[0] + Math.cos(a) * q, s.p[1] + rnd(.2, .9), s.p[2] + Math.sin(a) * q], v: [Math.cos(a) * rnd(.3, 1.3), rnd(.1, .45), Math.sin(a) * rnd(.3, 1.3)], s: .5, ds: .30, l: rnd(9, 12), t: 0, c: [s.c[0] * .55, s.c[1] * .55, s.c[2] * .55, rnd(.30, .52)], y: 0, r: rnd(6), g: -.01, dr: .35 }); } }
+    for (const s of this.smk) {
+      s.t += dt; s.r = s.R * smooth(0, 6.5, s.t) * (s.t > s.l - 8 ? clamp((s.l - s.t) / 8) : 1); s.e -= dt; if (s.t > s.l - 11) continue; const hi = CFG.q === 'low' ? 1.5 : 1;
+      while (s.e <= 0) { // 先從彈體噴出濃煙柱，撐開後在整個範圍內持續補煙；遇牆就停在牆前
+        s.e += (s.t < 7 ? .075 : .11) * hi; const a = rnd(TAU), u = smooth(.5, 7, s.t), q0 = Math.sqrt(Math.random()) * s.R * .78 * u, y = s.p[1] + rnd(.3, lerp(.8, 3.4, u)), h = this.w.ray(s.p[0], s.p[1] + .5, s.p[2], Math.cos(a), 0, Math.sin(a), q0 + 1, F_NOSHOT, false), q = h ? Math.max(0, Math.min(q0, h.t - .9)) : q0, v = lerp(1.9, .22, u), g = rnd(.48, .60);
+        this.par.push({ p: [s.p[0] + Math.cos(a) * q, y, s.p[2] + Math.sin(a) * q], v: [Math.cos(a) * v * rnd(.3, 1), rnd(.05, .32), Math.sin(a) * v * rnd(.3, 1)], s: lerp(.55, 1.5, u), ds: lerp(.42, .24, u), l: rnd(9, 12), t: 0, sm: .9, c: [s.c[0] * g, s.c[1] * g, s.c[2] * g, rnd(.62, .85)], y: 0, r: rnd(6), g: -.004, dr: .45 });
+      }
+    }
     this.smk = this.smk.filter(s => s.t < s.l); this.bld = Math.max(0, (this.bld || 0) - dt);
   },
   nadeFrag(n) {
@@ -99,7 +105,7 @@ Object.assign(RD, {
   },
   nadeSmoke(n) { AU.play('hiss', n.p, { v: 1, r: 3, max: 60 }); n.stay = 1; this.smk.push({ p: [...n.p], t: 0, l: n.d.l, R: n.d.R, r: 0, e: 0, c: n.d.sc }); },
   // 煙霧遮蔽：視線線段穿過煙團即擋住
-  smokeCut(a, b) { for (const s of this.smk) { if (s.r < 1.2) continue; const c = vadd(s.p, [0, 1.2, 0]), d = vsub(b, a), L2 = vdot(d, d) || 1, t = clamp(vdot(vsub(c, a), d) / L2), q = vsub(vadd(a, vmul(d, t)), c); if (hyp(q[0], q[1] * .8, q[2]) < s.r * .88) return true; } return false; },
+  smokeCut(a, b) { for (const s of this.smk) { if (s.r < 1.2) continue; const ky = s.r / Math.min(s.r, 4.2), c = vadd(s.p, [0, 1.3, 0]), S = v => [v[0] - c[0], (v[1] - c[1]) * ky, v[2] - c[2]], A = S(a), d = vsub(S(b), A), L2 = vdot(d, d) || 1, t = clamp(-vdot(A, d) / L2); if (hyp(...vadd(A, vmul(d, t))) < s.r * .9) return true; } return false; },
   // 敵人投擲：解拋物線，先檢查出手與弧頂有沒有被擋
   aiNade(a) { const e = vadd(a.pos, [0, 1.75, 0]), er = lerp(2, .6, a.skill), to = vadd(a.last, [rnd(-er, er), 0, rnd(-er, er)]), v = vsub(to, e), L = hyp(v[0], v[2]), T = clamp(L / 12.5, .8, 2.3), V = [v[0] / T, v[1] / T + 4.905 * T, v[2] / T], at = t => [e[0] + V[0] * t, e[1] + V[1] * t - 4.905 * t * t, e[2] + V[2] * t]; if (!this.w.los(e, at(T * .22)) || !this.w.los(at(T * .22), at(T * .5)) || !this.w.los(at(T * .5), at(T * .85))) return false; a.nd--; a.rel = Math.max(a.rel, 1); a.tyaw = Math.atan2(-v[0], -v[2]); this.nadeAdd(a.ndt, e, V, a); AU.play('pin', e, { v: .9, r: 2.2, max: 40 }); VO.say(a, 'nade', 3); return true; },
 });

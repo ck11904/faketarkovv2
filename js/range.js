@@ -2,7 +2,7 @@
 // ═════════ 靶場：免費彈藥、借用槍枝、彈著與護甲測試；離開後完整還原玩家狀態 ═════════
 function startRange(gunId) { const g = gunId && UI.guns().find(i => i.id === gunId); RD.rgun = g ? JSON.parse(JSON.stringify(g)) : null; RD.back = g ? 'bench' : 'raid'; startRaid('range', UI.env === 'rand' ? 'day' : UI.env); }
 // 靶場槍枝屬性摘要
-const gunLine = g => { const s = gunStats(g); return `威力 ${joule(s.pw)}・有效射程 ${s.er} 公尺・腰射 ${s.hip.toFixed(0)}・人體工學 ${s.erg.toFixed(0)}・${s.moa.toFixed(1)} MOA`; };
+const gunLine = g => { const s = gunStats(g); return `威力 ${joule(s.pw)}・有效射程 ${s.er} 公尺・腰射 ${s.hip.toFixed(0)}・穩定 ${s.stb.toFixed(0)}・人體工學 ${s.erg.toFixed(0)}・${s.moa.toFixed(1)} MOA`; };
 Object.assign(RD, {
   rangePre() { this.rsave = JSON.stringify(S); this.wbm = {}; this.wbg = {}; let g = this.rgun || S.eq.g1 || S.eq.g2 || S.eq.pis; g = g ? JSON.parse(JSON.stringify(g)) : mkGun('ak74m'); S.eq.rig = mk('lbt1961'); S.pock = [[], [], [], []]; for (const s of ['g1', 'g2', 'pis']) delete S.eq[s]; S.eq[IT[g.t].pistol ? 'pis' : 'g1'] = g; this.ramt = g.ch || (g.mag && g.mag.ammo[0]) || (g.int && g.int[0]) || null; g.jam = null; this.rload(g); },
   // 取得該口徑預設彈種並裝滿
