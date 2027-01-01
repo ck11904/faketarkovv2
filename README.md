@@ -34,6 +34,8 @@
 | `js/sights.js` `js/body.js` | 屏息與瞄具倍率、第一人稱腿腳 |
 | `js/mantle.js` `js/melee.js` | 翻越與翻上、近戰武器 |
 | `js/scav.js` | 拾荒者模式與各陣營 AI 交戰 |
+| `js/relief.js` | 地形起伏、植被密度、灌木遮蔽視線 |
+| `js/rico.js` `js/health.js` | 頭盔跳彈、背包頁的健康狀況 |
 | `js/view.js` | 手機自動橫向 |
 | `js/inv.js` `js/ui.js` | 背包、存檔、局外介面 |
 | `js/gl.js` `js/tex.js` `js/audio.js` | 渲染引擎、材質、環繞音效 |
