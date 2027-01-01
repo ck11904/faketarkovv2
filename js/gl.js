@@ -419,7 +419,7 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.sF[i]); gl.viewport(0, 0, this.ssz, this.ssz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.disable(gl.CULL_FACE); const s2 = { ...S, vp };
       let P = this.prog('SHADOW WORLD CUT'); this.common(P, s2); for (const m of S.world) if (this.vis(F, m.ctr, m.rad)) this.draw(m); if (S.terrain && i) for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) this.draw(m);
       P = this.prog('SHADOW INST CUT'); this.common(P, s2); for (const m of S.inst) if (m.cast !== 0 && this.vis(F, m.ictr, m.irad) && (i || !m.far)) this.draw(m);
-      P = this.prog('SHADOW DYN CUT'); this.common(P, s2); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); } if (S.skin.length) { P = this.prog('SHADOW SKIN CUT'); this.common(P, s2); for (const d of S.skin) if (this.vis(F, d.ctr, 1.5)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } } gl.disable(gl.POLYGON_OFFSET_FILL);
+      P = this.prog('SHADOW DYN CUT'); this.common(P, s2); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); } if (S.skin.length) { P = this.prog('SHADOW SKIN CUT'); this.common(P, s2); for (const d of S.skin) if (!d.self && this.vis(F, d.ctr, 1.5)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } } gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     gl.colorMask(true, true, true, true); this.bindTex(2, this.sT[0]); this.bindTex(3, this.sT[1]);
     // 瞄準鏡畫中畫：鏡內另以高倍率渲染到小型緩衝區

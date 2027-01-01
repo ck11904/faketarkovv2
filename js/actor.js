@@ -8,7 +8,7 @@ function ik2(a, t, l1, l2, pole) { let d = vsub(t, a), L = hyp(...d); const mx =
 const GBASE = basis([0, 0, -1], [0, 1, 0], [1, 0, 0], [0, 0, 0]);
 // o: {pos,yaw,pitch,cr,ph,sp,aim,dead(0..1),dk,dr[],A 槍錨點, rel}
 function poseActor(o) {
-  const out = o.bones || (o.bones = new Float32Array(256)), J = o.J || (o.J = []); const cr = o.cr || 0, sp = o.sp || 0, sw = Math.min(1, sp / 3.4), D = o.dead || 0; let M = M4.mul(M4.t(o.pos[0], o.pos[1] + D * .12, o.pos[2]), M4.ry(o.yaw)); if (D) { const s = o.dk; M = M4.mul(M, M4.rx(s * PI / 2 * D)); }
+  const out = o.bones || (o.bones = new Float32Array(256)), J = o.J || (o.J = []); const cr = o.cr || 0, sp = o.sp || 0, sw = Math.min(1, sp / 3.4), D = o.dead || 0; let M = M4.mul(M4.t(o.pos[0], o.pos[1] + D * .12, o.pos[2]), M4.ry(o.yaw)); if (o.tilt) M = M4.mul(M, M4.rx(o.tilt)); if (D) { const s = o.dk; M = M4.mul(M, M4.rx(s * PI / 2 * D)); }
   const ph = o.ph || 0, bob = Math.abs(Math.sin(ph)) * .035 * sw; const run = clamp((sp - 2.6) / 2), lie = D; const py = .95 - .36 * cr * (1 - lie) - .02 * sw + bob - lie * .0, lean = (.10 + .18 * cr + .22 * run) * (1 - lie), tw = -.42 * (o.aim || 0) * (1 - lie) + Math.sin(ph) * .08 * sw;
   const pel = [0, py, cr * .06]; const P0 = M4.chain(M4.t(...pel), M4.ry(tw * .35), M4.rx(-lean * .3)); const sp0 = M4.chain(P0, M4.t(0, .14, 0), M4.ry(tw * .3), M4.rx(-lean * .5)); const ch = M4.chain(sp0, M4.t(0, .18, 0), M4.ry(tw * .35), M4.rx(-lean * .35)); const hdA = M4.pt(ch, 0, .26, .01); const hd = M4.chain(M4.t(...hdA), M4.ry(lie ? .5 * (o.dr ? o.dr[0] : 0) : (o.look || 0)), M4.rx(clamp((o.pitch || 0) * .7, -.6, .6) - (o.aim || 0) * .06 - lie * .2)); const W = new Array(16); W[0] = P0; W[1] = sp0; W[2] = ch; W[3] = hd;
   // 腿
