@@ -51,7 +51,7 @@ Object.assign(RD, {
     else if (s > 0) { P = K([0, [.22, -.30, -.38]], [.22, [.23, -.02, -.38]], [.28, [.23, -.015, -.38]], [.44, [-.02, -.12, -.48]], [.6, [-.18, -.16, -.42]], [1, [.06, -.50, -.36]]); R = K([0, [-.5, 0, 0]], [.26, [-.45, -.3, -.6]], [.44, [-.8, .1, .55]], [.6, [-.85, .4, 1.2]], [1, [-.7, 0, .3]]); }
     else { P = K([0, [.0, -.32, -.40]], [.22, [-.16, -.045, -.40]], [.28, [-.165, -.04, -.40]], [.44, [.06, -.12, -.48]], [.6, [.20, -.15, -.42]], [1, [.24, -.50, -.36]]); R = K([0, [-.5, 0, .4]], [.26, [-.6, .3, 1.15]], [.44, [-1.0, -.1, -.3]], [.6, [-1.0, -.4, -.95]], [1, [-.6, 0, -.2]]); }
     P = [P[0] + Math.cos(p.ph) * .006, P[1] - Math.abs(Math.sin(p.ph)) * .008, P[2]]; const M = M4.chain(C, M4.t(...P), M4.ry(R[1]), M4.rz(R[2]), M4.rx(R[0]), M4.ry(s < 0 && !a.hv ? PI * .0 : 0), GBASE), H = M4.mul(M, M4.t(.034, .072, -.002)); if (a.m) V.push({ m: a.m, mat: M4.chain(H, M4.t(-.034, -.072, .002), M4.rz(-.30)) }); V.push({ m: hand('R'), mat: H });
-    const el = [lerp(.34, .22, s < 0 ? .5 : 0), -.46, .14], wr = WRIST.R, w = M4.pt(H, wr[0] * .01, wr[1] * .01, wr[2] * .01), e = M4.pt(C, ...el), dd = vnorm(vsub(e, w)), y = vnorm(vcross([0, 0, 1], dd)), z = vcross(dd, y); V.push({ m: armMesh(this.slv || (this.slv = [.30, .31, .24])), mat: basis(dd, y, z, w) });
+    const el = [lerp(.34, .22, s < 0 ? .5 : 0), -.46, .14], wr = WRIST.R, w = M4.pt(H, wr[0] * .01, wr[1] * .01, wr[2] * .01), e = M4.pt(C, ...el), dd = vnorm(vsub(e, w)), y = vnorm(vcross([0, 0, 1], dd)), z = vcross(dd, y); V.push({ m: armMesh(this.slv || (this.slv = [.30, .31, .24])), mat: basis(dd, y, z, w), el: e });
   },
 });
 { const o = {}; for (const k of ['actUpd', 'vmUpd', 'key', 'update']) o[k] = RD[k]; Object.assign(RD, {

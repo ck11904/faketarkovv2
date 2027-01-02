@@ -15,9 +15,12 @@ function hallPlan(w, s, f, y, fh, r, st) {
   for (const q of s._q.splice(0)) { const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2; w.lamp(cx, yt - .1, cz, col, 8.5, 1.8, R.ch(pw), tb); furnish(w, q, y, null, s, f); w.zones.push({ x: cx, y, z: cz, r: Math.min(q.x1 - q.x0, q.z1 - q.z0) / 2, ind: 1 }); } w.zones.push({ x: (r.x0 + r.x1) / 2, y, z: (r.z0 + r.z1) / 2, r: 1.2, ind: 1 });
 }
 { const in0 = interior; interior = function (w, s, f, y, fh, r, st, wins) { const dd = al => al ? r.z1 - r.z0 : r.x1 - r.x0; return s.plan === 'hall' && dd(r.x1 - r.x0 >= r.z1 - r.z0) > 14 ? hallPlan(w, s, f, y, fh, r, st) : in0(w, s, f, y, fh, r, st, wins); };
-  const fu0 = furnish; furnish = function (w, ...a) { if (w.S <= 1000) return fu0(w, ...a); const k = w.inn; w.inn = 1; try { return fu1(w, ...a); } finally { w.inn = k; } }; const fu1 = function (w, q, y, st, s, f) {
+  const fu0 = furnish; furnish = function (w, ...a) { if (w.S <= 1000) return fu0(w, ...a); const k = w.inn; w.inn = 1; try { return fu1(w, ...a); } finally { w.inn = k; } }; const fu1 = function (w, q, y, st, s, f, sk) {
+    if (w.ext && !w.own) return fu0(w, q, y, st, s, f); // 擴建地圖的原本街區：沿用原本的擺設
     const R = w.R, W = q.x1 - q.x0, D = q.z1 - q.z0, al = W >= D, grid = (sx, sz, a, b, fn, m = 1.3) => { for (let z = q.z0 + m + b; z <= q.z1 - m - b + .01; z += sz) for (let x = q.x0 + m + a; x <= q.x1 - m - a + .01; x += sx) { if (st && x - a < st.x1 + .4 && z - b < st.z1 + .4) continue; if ((s.dr || []).some(d => y < w.h(x, z) + 2.5 && hyp(d[0] - x, d[1] - z) < 2.2)) continue; if (clearAt(w, x, z, y, a + .15, b + .15)) fn(x, z); } };
-    if (w.S > 1000 && ['low', 'mid'].includes(CFG.q) && !['lobby', 'armory', 'evid', 'term'].includes(q.k) && !s.openPlan && R.ch(.3)) return; // 低畫質：部分房間留空，省記憶體
+    if (!sk && !['lobby', 'armory', 'evid', 'term'].includes(q.k) && !s.openPlan && R.ch(.3)) { // 低畫質：部分房間留空，省記憶體。高畫質改用獨立亂數擺設，讓各畫質的隔間與門位置一致
+      if (['low', 'mid'].includes(CFG.q)) return; w.R = RNG(Math.abs(Math.round(q.x0 * 131 + q.z0 * 977 + y * 53)) + 7); try { return fu1(w, q, y, st, s, f, 1); } finally { w.R = R; }
+    }
     switch (q.k) {
       case 'lib': grid(2.3, 2.1, .9, .23, (x, z) => PROP.shelf(w, x, y, z, 0, 1.8, 2.1, [.42, .32, .22]), 1.6); for (let i = 0; i < 2; i++) { const x = R.r(q.x0 + 2, q.x1 - 2), z = R.r(q.z0 + 2, q.z1 - 2); if (clearAt(w, x, z, y, 1, .9)) { PROP.table(w, x, y, z, 0); PROP.chair(w, x, y, z + .7, PI); } } return;
       case 'lecture': grid(1.0, 1.5, .3, .3, (x, z) => R.ch(.72) && PROP.chair(w, x, y, z, PI + R.r(-.2, .2)), 2); { const x = (q.x0 + q.x1) / 2, z = q.z0 + .9; if (clearAt(w, x, z, y, 1, .5)) PROP.table(w, x, y, z, 0, 1.8, .7); } return;

@@ -3,7 +3,7 @@
 // 舉槍穩定度：零件各自的影響（點）
 const STBP = { stock: { prs: 9, mba: 8, wood: 6, sga: 6, a2: 6, ubr: 6, sopmod: 5, ctr: 4, std: 4, zhu: 4, cqr: 4, pt1: 3, ak12: 3, mcx: 2, m4: 2, tri: 1, min: 1, skel: 0, sba3: 0, pdw: -1, fac: 4, chas: 7 }, fg: { afg: 3, bipod: 2 }, grip: { hogue: 3, moe: 2, skel: -1, psl: 3, rub686: 3 } };
 for (const k in IT) { const p = IT[k]; if (p.cat !== 'part') continue; const T = STBP[p.slot]; p.stb = T ? (T[p.m] !== undefined ? T[p.m] : { fg: 5, stock: 3, grip: 0 }[p.slot]) : p.slot === 'pad' ? 2 : p.slot === 'muz' && p.sil ? -Math.round((p.L || 16) / 5) : p.slot === 'bar' && p.heavy ? 2 : p.slot === 'tac' ? -1 : p.slot === 'sight' ? (p.wt > .5 ? -2 : p.z > 1 ? -1 : 0) : 0; if (p.saw) p.stb = -4; }
-const BULL = new Set(['aug', 'p90', 'famas', 'mdr', 'mdr762', 'rfb']);
+const BULL = new Set(['aug', 'p90', 'famas', 'mdr', 'mdr762', 'rfb', 'ash12', 'groza']);
 const GSTB = {}, gunStb = t => GSTB[t] || (GSTB[t] = gunStats({ t, parts: FAC[t] || {}, d: 100, md: 100 }).stb.toFixed(0));
 const STBV = s => lerp(1.8, .42, clamp(s / 100)); // 換算成瞄準晃動倍率
 {

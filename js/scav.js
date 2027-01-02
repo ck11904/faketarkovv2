@@ -21,7 +21,7 @@ const SV = {
   pack(L) { const o = []; let h = 6; for (const i of L) { i.r = 0; while (!putIn(STW, h, o, i)) h++; } return [o, h]; },
   addRep(v) { const r = this.w; if (r) r.rep = (r.rep || 0) + v; },
 };
-function startScav() { const d = SV.d(); if (SV.wait()) return UI.toast(`拾荒者還在休息，剩 ${SV.tm(SV.wait())}`, 'bad'); if (d.loot.length) { UI.toast('先處理上次帶回的物品', 'bad'); return UI.show('gear'); } SV.q = SV.next(); d.kit = null; d.cd = Date.now() + SV.cdLen(); startRaid(UI.map, UI.env); }
+function startScav() { const d = SV.d(); if (SV.wait()) return UI.toast(`拾荒者還在休息，剩 ${SV.tm(SV.wait())}`, 'bad'); if (d.loot.length) { UI.toast('先處理上次帶回的物品', 'bad'); return UI.show('gear'); } SV.q = SV.next(); d.kit = null; d.cd = Date.now() + SV.cdLen(); startRaid(UI.map, UI.tod + '+' + UI.wx); }
 Object.assign(RD, {
   svPre() { const k = SV.q; SV.q = null; this.sv = 1; this.bad = 0; this.rsave = JSON.stringify(S); this.cash0 = S.cash; SV.w = { rep: 0, pmc: 0, mate: 0 }; this.rep0 = S.sv.rep; S.eq = k.eq; S.pock = k.pock; S.sec = []; S.nosec = 1; S.q = { act: {}, done: [] }; S.en = rnd(55, 90); S.wa = rnd(55, 90); },
   // 戰局已經開打：時間較少、部分容器被搜過、地上有遺體

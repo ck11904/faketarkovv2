@@ -1,14 +1,19 @@
 'use strict';
 // ═════════ 屏息與瞄具倍率 ═════════
+// 翻開式倍率鏡（EXPS3＋G33）：倍率鏡翻到側邊時只用全像鏡
 const ZSTEP = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12, 15, 18, 21, 25];
 const zoomLv = s => !s || !s.z2 ? null : s.z2s ? [s.z2, s.z] : [s.z2, ...ZSTEP.filter(v => v > s.z2 * 1.08 && v < (s.zx || s.z) * .95), s.zx || s.z];
 Object.assign(RD, {
   optic() { const g = this.curItem(), t = g && g.parts.sight; return t ? IT[t] : null; },
   // 目前倍率：記在槍上，換槍或重新出擊仍保留
   zSet() { const g = this.curItem(), s = this.optic(); if (!s) return 1.22; if (s.z <= 1) return 1.25; const L = zoomLv(s); if (!L) return s.z; const v = g.zm && g.zm[0] === g.parts.sight ? g.zm[1] : s.z; return L.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); },
-  zWant() { const t = this.zSet(); return this.zS && this.zSi === this.curItem() && this.optic() && this.optic().z2 ? this.zS : t; },
+  zWant() { const t = this.zSet(); if (this.A && this.A.sight && this.A.sight.mg) return lerp(3, 1.25, smooth(.2, .8, this.mgK || 0)); return this.zS && this.zSi === this.curItem() && this.optic() && this.optic().z2 ? this.zS : t; },
   // d：+1 放大、-1 縮小；省略＝循環
-  zoom(d) { const g = this.curItem(), s = this.optic(), L = zoomLv(s); if (!L || this.over) { if (!d && s) this.toast(s.z > 1 ? `固定倍率 ${s.z}×` : '這款瞄具沒有放大倍率'); return; } const i = L.indexOf(this.zSet()), n = d ? clamp(i + d, 0, L.length - 1) : (i + 1) % L.length; if (n === i) return; g.zm = [g.parts.sight, L[n]]; this.zT = this.t + 1.6; AU.play(s.z2s ? 'latch' : 'click', null, { v: .35, rate: s.z2s ? 1.5 : 1.25 + n * .03 }); },
+  zoom(d) { const g = this.curItem(), s = this.optic(), L = zoomLv(s); if (!L || this.over) { if (!d && s) this.toast(s.z > 1 ? `固定倍率 ${s.z}×` : '這款瞄具沒有放大倍率'); return; } const i = L.indexOf(this.zSet()), n = d ? clamp(i + d, 0, L.length - 1) : (i + 1) % L.length; if (n === i) return; g.zm = [g.parts.sight, L[n]]; this.zT = this.t + 1.6; if (this.A.sight && this.A.sight.mg) { this.mgA = { t: 0, f: this.mgK || 0, to: L[n] < s.z ? 1 : 0, h: this.act || this.p.vlt ? 0 : 1 }; return; } AU.play(s.z2s ? 'latch' : 'click', null, { v: .35, rate: s.z2s ? 1.5 : 1.25 + n * .03 }); },
+  // 側翻動畫：左手扶住倍率鏡，推到底才上鎖
+  mgUpd(dt) { const S0 = this.A && this.A.sight; if (!S0 || !S0.mg) { this.mgA = null; this.mgK = 0; this.mgI = null; return; } const g = this.curItem(), to = this.zSet() < this.optic().z ? 1 : 0; if (this.mgI !== g) { this.mgI = g; this.mgA = null; this.mgK = to; return; } const m = this.mgA; if (!m) { this.mgK = to; return; } const t0 = m.t; m.t += dt / .62; const u = m.t, c = (a) => t0 < a && u >= a; if (c(.30)) AU.play('click', null, { v: .4, rate: 1.5 }); if (c(.60)) AU.play('latch', null, { v: .5, rate: m.to ? 1.2 : 1.45 }); const q = smooth(.30, .60, u); this.mgK = lerp(m.f, m.to, q * q * (3 - 2 * q) * .35 + q * .65) + (u > .6 ? (m.to ? -1 : 1) * Math.exp(-(u - .6) * 26) * Math.sin((u - .6) * 70) * .035 : 0); if (u >= 1) { this.mgA = null; this.mgK = m.to; } },
+  // 目前實際對著眼睛的準星
+  aimOpt(s) { return s && s.z2s && this.mgK > .88 ? { ...s, z: 1, ret: 'eo' } : s; },
   // 屏息：約 6 秒；憋到底會喘，晃動加大且暫時不能再屏息
   breath(dt, want) {
     const p = this.p, I = this.inp; if (p.br === undefined) { p.br = 100; p.gasp = 0; } const ok = p.ads > .8 && !this.over && !UI.open && p.gr && !(this.act && ['med', 'reload', 'rack', 'brk'].includes(this.act.k)); if (!ok) { I.hold = false; want = false; } if (!want) p.brL = 0;

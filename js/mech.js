@@ -4,7 +4,7 @@
 const MECH = {
   SR: 44100,
   // 槍機機構：ak 長行程活塞、ar 緩衝簧、br 大口徑自動步槍、smg 輕槍機、pis 手槍滑套、ba 旋轉後拉、pump 泵動、lev 槓桿、brk 中折、rev 轉輪、mg 機槍
-  cls(t) { const d = IT[t]; if (!d) return 'ar'; if (d.brk) return 'brk'; if (d.rev) return 'rev'; if (d.pistol) return 'pis'; if (d.modes === 'B') return 'ba'; if (d.modes === 'P') return 'pump'; if (d.modes === 'L') return 'lev'; if (/^(m249|pkm|rpk16|aa12)$/.test(t)) return 'mg'; if (/^(akm|ak|aks|saiga|vss|asval|sr3m|a9a91|vpo|sks|svd|svt|avt|sa58|fal|m14)/.test(t)) return 'ak'; if (d.gt === 'smg') return 'smg'; return /^(762x51|68|93|338|762x54)$/.test(d.cal) ? 'br' : 'ar'; },
+  cls(t) { const d = IT[t]; if (!d) return 'ar'; if (d.brk) return 'brk'; if (d.rev) return 'rev'; if (d.pistol) return 'pis'; if (d.modes === 'B') return 'ba'; if (d.modes === 'P' || t === 'spas12') return 'pump'; if (t === 'ash12') return 'br'; if (d.modes === 'L') return 'lev'; if (/^(m249|xm250|pkm|rpk16|aa12)$/.test(t)) return 'mg'; if (/^(akm|ak|aks|saiga|vss|asval|sr3m|a9a91|groza|vpo|sks|svd|svt|avt|sa58|fal|m14)/.test(t)) return 'ak'; if (d.gt === 'smg') return 'smg'; return /^(762x51|68|93|338|762x54)$/.test(d.cal) ? 'br' : 'ar'; },
   // 彈匣：s 鋼製、p 聚合物／鋁、h 手槍
   mag(t) { const d = IT[t]; return !d ? 'p' : d.pistol ? 'h' : /^(akm|sks|svd|svt|avt|fal|sa58|m14|ppsh|uzi|pp91|mp5|mosin|a9a91|toz|aa12)/.test(t) ? 's' : 'p'; },
   rnd: () => Math.random() * 2 - 1,
