@@ -57,7 +57,11 @@ function grenMB(b, d) {
 const NADT = { frag: '破片', flash: '震撼', smoke: '煙霧' };
 Object.assign(RD, {
   // 人物精度：近距離改用高精度模型，一格最多建一個，離遠後釋放
-  lodMesh(a, d) { const R = { low: 9, mid: 15, high: 22, ultra: 30 }[CFG.q] || 15, z = Math.min(3, this.zNow || 1); if (a.dummy || !a.skin) return a.mesh; if (a.mh) { if (d > R * z * 1.5 + 6) { G.free(a.mh); a.mh = null; return a.mesh; } return a.mh; } if (d < R * z && this.hiT !== this.t && (!this.hiN || this.t - this.hiN > .25)) { this.hiT = this.hiN = this.t; a.mh = G.mesh(bodyMesh({ ...a.skin, hi: 1 })); return a.mh; } return a.mesh; },
+  lodMesh(a, d) {
+    const R = { low: 9, mid: 15, high: 22, ultra: 30 }[CFG.q] || 15, z = Math.min(3, this.zNow || 1); if (a.dummy || !a.skin) return a.mesh; if (a.mh) { if (d > R * z * 1.5 + 6) { G.free(a.mh); a.mh = null; return a.mesh; } return a.mh; }
+    // 分段建立，每格最多約 2.5 毫秒；完成前先用一般模型
+    const J = this.hiJ; if (d < R * z * 1.15 && (!J || J.w !== this.w || (J.a !== a && (J.d > R * z * 1.5 + 6 || J.a.mh || this.t - J.t > 1)))) this.hiJ = { a, w: this.w, d, g: bodyHiG({ ...a.skin, hi: 1 }), t: this.t }; else if (J && J.a === a && J.t !== this.t) { J.t = this.t; J.d = d; if (J.b) { a.mh = G.mesh(J.b); this.hiJ = null; return a.mh; } const t0 = performance.now(); let r; do r = J.g.next(); while (!r.done && performance.now() - t0 < 2.5); if (r.done) J.b = r.value; } return a.mesh;
+  },
   // ───── 選擇與投擲 ─────
   nadeAll() { if (this.range) return Object.keys(IT).filter(t => IT[t].cat === 'gren').map(t => ({ t, free: 1 })); return carry(S).flatMap(c => c.items).filter(i => IT[i.t].cat === 'gren'); },
   nadeCur() { const L = this.nadeAll(); if (!L.length) return null; return L.find(i => i.t === this.nt) || L[0]; },
@@ -79,7 +83,7 @@ Object.assign(RD, {
       } else { const g = w.ground(n.p[0], n.p[2], n.p[1] + .1); if (n.p[1] > g + .1) { n.rest = 0; n.v = [0, 0, 0]; } }
       n.M = M4.mul(M4.t(...n.p), n.q); if (n.f <= 0 && !n.end) { n.end = 1; n.d.gt === 'frag' ? this.nadeFrag(n) : n.d.gt === 'flash' ? this.nadeFlash(n) : this.nadeSmoke(n); }
       // 敵人閃避玩家的破片彈
-      if (n.own === 'p' && n.d.gt === 'frag' && !n.warn && n.age > .9) { n.warn = 1; for (const a of this.ai) { if (a.dead || a.dummy || a.bt > this.t) continue; const d = hyp(...vsub(a.pos, n.p)); if (d < 8 && w.los(vadd(a.pos, [0, 1.5, 0]), vadd(n.p, [0, .12, 0]))) { VO.say(a, 'nadeup', 3); if (Math.random() < .35 + a.skill) { const g = vnorm([a.pos[0] - n.p[0] + rnd(-.3, .3), 0, a.pos[2] - n.p[2] + rnd(-.3, .3)]); a.pcd = 0; this.go(a, [a.pos[0] + g[0] * 9, a.pos[1], a.pos[2] + g[2] * 9], true); a.mv = 3; } } } }
+      if ((n.own === 'p' || n.own.mate) && n.d.gt === 'frag' && !n.warn && n.age > .9) { n.warn = 1; for (const a of this.ai) { if (a.dead || a.dummy || a.bt > this.t) continue; const d = hyp(...vsub(a.pos, n.p)); if (d < 8 && w.los(vadd(a.pos, [0, 1.5, 0]), vadd(n.p, [0, .12, 0]))) { VO.say(a, 'nadeup', 3); if (Math.random() < .35 + a.skill) { const g = vnorm([a.pos[0] - n.p[0] + rnd(-.3, .3), 0, a.pos[2] - n.p[2] + rnd(-.3, .3)]); a.pcd = 0; this.go(a, [a.pos[0] + g[0] * 9, a.pos[1], a.pos[2] + g[2] * 9], true); a.mv = 3; } } } }
     } this.nds = this.nds.filter(n => !n.end || n.stay > 0);
     for (const s of this.smk) {
       s.t += dt; s.r = s.R * smooth(0, 6.5, s.t) * (s.t > s.l - 8 ? clamp((s.l - s.t) / 8) : 1); s.e -= dt; if (s.t > s.l - 11) continue; const hi = CFG.q === 'low' ? 1.5 : 1;

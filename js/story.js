@@ -145,7 +145,7 @@ const SLOOK = { ying: { jacket: [.24, .34, .30], pants: [.22, .22, .20], skin: S
       return [x, w.h(x, z), z];
     },
     syInit() {
-      const y = this.sy, M = y.M, D = DIFS[SY.d().dif], p = this.p, w = this.w; y.D = D; this.left = 99 * 60; this.wave = 1e9; this.exits = []; p.pos = this.syPt({ p: M.start }); p.pos[1] += .02;
+      const y = this.sy, M = y.M, D = DIFS[this.cdif === undefined ? SY.d().dif : this.cdif], p = this.p, w = this.w; y.D = D; this.left = 99 * 60; this.wave = 1e9; this.exits = []; p.pos = this.syPt({ p: M.start }); p.pos[1] += .02;
       const keep = Math.round(MAPS[this.mid].scav * .55 * D[4]); let n = 0; this.ai = this.ai.filter(a => { if (a.type === 'scav' && hyp(a.pos[0] - p.pos[0], a.pos[2] - p.pos[2]) > 70 && n++ < keep) return true; G.free(a.mesh); return false; });
       for (const s of M.steps) { if (s.at) s._at = this.syPt(s.at); if (s.pts) s._pts = s.pts.map(q => this.syPt(q)); } const f = this.syNear(0), d = vsub(f, p.pos); p.yaw = Math.atan2(-d[0], -d[2]);
       if (M.file && !SY.d().files.includes(M.id)) this.syObj('doc', this.syPt(M.file.at), { k: 'file', n: `閱讀「${M.file.n}」` });
@@ -178,7 +178,7 @@ const SLOOK = { ying: { jacket: [.24, .34, .30], pants: [.22, .22, .20], skin: S
     syCheck() { const p = this.p; S.sec = S.sec || []; this.sy.cp = { s: JSON.stringify(S), pos: [...p.pos], yaw: p.yaw, cur: this.cur }; if (this.sy.st > 0) this.toast('已到達檢查點'); },
     // 陣亡：從檢查點重來
     syBack() {
-      const y = this.sy, c = y.cp, p = this.p; $('#sycp').hidden = true; if (!c) { const M = y.M; y.cp = { s: y.s1, pos: this.syPt({ p: M.start }), yaw: p.yaw, cur: null }; return this.syBack(); } S = JSON.parse(c.s); for (const l of allLists(S)) for (const i of l) i.id = i.id || UID++; UI.reg.clear(); p.pos = [...c.pos]; p.yaw = c.yaw; p.pitch = 0; p.dead = 0; p.vy = 0; p.vel = [0, 0]; p.hp = { ...BODY }; p.lb = {}; p.hb = {}; p.fx = {}; p.buff = []; p.stam = p.arm = 100; p.pain = 0; p.cont = 0; p.hit = 0; p.st = 0; this.act = null; this.over = false; this.by = null; this.bul = []; this.nds = []; S.en = Math.max(S.en, 50); S.wa = Math.max(S.wa, 50);
+      const y = this.sy, c = y.cp, p = this.p; const e0 = $('#sycp'); if (e0) e0.hidden = true; if (!c) { const M = y.M; y.cp = { s: y.s1, pos: this.syPt({ p: M.start }), yaw: p.yaw, cur: null }; return this.syBack(); } S = JSON.parse(c.s); for (const l of allLists(S)) for (const i of l) i.id = i.id || UID++; UI.reg.clear(); p.pos = [...c.pos]; p.yaw = c.yaw; p.pitch = 0; p.dead = 0; p.vy = 0; p.vel = [0, 0]; p.hp = { ...BODY }; p.lb = {}; p.hb = {}; p.fx = {}; p.buff = []; p.stam = p.arm = 100; p.pain = 0; p.cont = 0; p.hit = 0; p.st = 0; this.act = null; this.over = false; this.by = null; this.bul = []; this.nds = []; S.en = Math.max(S.en, 50); S.wa = Math.max(S.wa, 50);
       const hunt = this.ai.filter(a => a.hunt && !a.dead); for (const a of hunt) { G.free(a.mesh); this.ai.splice(this.ai.indexOf(a), 1); } for (const a of this.ai) { if (a.dead || a.dummy) continue; if (a.ally) { a.pos = this.syPt({ p: [p.pos[0] + 1.6, p.pos[2] + 1] }); if (Math.abs(a.pos[1] - p.pos[1]) > 3) a.pos = [...p.pos]; a.state = 'idle'; a.path = null; continue; } a.state = 'idle'; a.see = 0; a.last = null; a.path = null; a.visN = false; if (hyp(a.pos[0] - p.pos[0], a.pos[2] - p.pos[2]) < 24) { const z = pick(this.w.zones.filter(q => { const d = hyp(q.x - p.pos[0], q.z - p.pos[2]); return d > 40 && d < 110; })); if (z) { a.z = z; a.pos = this.inZone(z); } } }
       if (y.s.t === 'hold') { y.t = 0; y.w = 0; } if (y.lim) y.lim = y.s.limit * 1.15; this.cur = S.eq.g1 ? 'g1' : S.eq.g2 ? 'g2' : 'pis'; this.gm = null; this.A = null; if (this.curItem()) this.equip(this.cur, 1); else this.gearChanged(); this.hudGun(); this.keys = {}; this.inp.fire = this.inp.ads = false; this.paused = false; if (!CFG.touch) this.lock(); this.toast('從檢查點繼續', 'good');
     },
@@ -195,10 +195,13 @@ const SLOOK = { ying: { jacket: [.24, .34, .30], pants: [.22, .22, .20], skin: S
       const t = this.tgt, y = this.sy; if (!y || !t || t.k !== 'sy') return o.use.call(this); if (this.over || y.use) return; if (t.o.k === 'npc') { y.npc.tyaw = y.npc.yaw = Math.atan2(y.npc.pos[0] - this.p.pos[0], y.npc.pos[2] - this.p.pos[2]); poseActor(y.npc); return this.syDone(); }
       if (t.o.k === 'file') { const M = y.M; y.files.push(M.id); this.syFree(t.o); AU.play('cloth', null, { v: .5 }); this.toast(`取得檔案：${M.file.n}，可在故事頁閱讀`, 'good'); return; } y.use = { o: t.o, t: 0, d: t.o.d || 4, p: [...this.p.pos] }; AU.play('latch', t.o.pos, { v: .6 });
     },
-    update(dt) { o.update.call(this, dt); if (this.sy && !this.over) this.syUpd(dt); },
+    update(dt) { o.update.call(this, dt); if (this.sy && (!this.over || this.coop)) this.syUpd(dt); },
+    // 互動物件完成；多人時由任何一人完成都算
+    syUse(i) { const y = this.sy, q = y.pts[i], O = q && q.O; if (!O || q.ok) return; q.ok = 1; AU.play('boltf', O.pos, { v: .5 }); if (y.s.obj === 'charge') { O.k = 'set'; O.n = ''; O.it.sy = { k: 'set' }; O.it.p = [0, -999, 0]; } else this.syFree(O); this.syCheck(); },
+    syWho() { return [this.p.pos]; },
     syUpd(dt) {
-      const y = this.sy, s = y.s, p = this.p.pos; if (!y.s1) y.s1 = JSON.stringify(S); if (y.cur) { y.dt -= dt; if (y.dt <= 0) this.syNext(); } if (y.wait && !y.cur) { const f = y.wait; y.wait = null; f(); return; } if (!s || y.fin) return; const near = (q, r) => hyp(q[0] - p[0], q[2] - p[2]) < r && Math.abs(q[1] - p[1]) < 5;
-      if (y.use) { const u = y.use; u.t += dt; if (hyp(...vsub(u.p, p)) > 1.6 || this.inp.fire) { y.use = null; this.toast('動作中斷'); } else if (u.t >= u.d) { y.use = null; AU.play('boltf', u.o.pos, { v: .5 }); if (s.obj === 'charge') { const q = y.pts.find(q => q.O === u.o); q.ok = 1; u.o.k = 'set'; u.o.n = ''; u.o.it.sy = { k: 'set' }; u.o.it.p = [0, -999, 0]; } else { const q = y.pts.find(q => q.O === u.o); q.ok = 1; this.syFree(u.o); } this.syCheck(); } }
+      const y = this.sy, s = y.s, p = this.p.pos; if (!y.s1) y.s1 = JSON.stringify(S); if (y.cur) { y.dt -= dt; if (y.dt <= 0) this.syNext(); } if (y.wait && !y.cur) { const f = y.wait; y.wait = null; f(); return; } if (!s || y.fin) return; const W = this.syWho(), near = (q, r) => W.some(p => hyp(q[0] - p[0], q[2] - p[2]) < r && Math.abs(q[1] - p[1]) < 5);
+      if (y.use) { const u = y.use; u.t += dt; if (hyp(...vsub(u.p, p)) > 1.6 || this.inp.fire) { y.use = null; this.toast('動作中斷'); } else if (u.t >= u.d) { y.use = null; this.syUse(y.pts.findIndex(q => q.O === u.o)); } }
       if (y.lim) { y.lim -= dt; if (y.lim <= 0) { y.lim = 0; return this.syLose('時間到了。'); } }
       switch (s.t) {
         case 'goto': if (near(s._at, s.r)) this.syDone(); break;

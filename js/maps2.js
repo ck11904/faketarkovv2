@@ -19,7 +19,7 @@ function hallPlan(w, s, f, y, fh, r, st) {
     if (w.ext && !w.own) return fu0(w, q, y, st, s, f); // 擴建地圖的原本街區：沿用原本的擺設
     const R = w.R, W = q.x1 - q.x0, D = q.z1 - q.z0, al = W >= D, grid = (sx, sz, a, b, fn, m = 1.3) => { for (let z = q.z0 + m + b; z <= q.z1 - m - b + .01; z += sz) for (let x = q.x0 + m + a; x <= q.x1 - m - a + .01; x += sx) { if (st && x - a < st.x1 + .4 && z - b < st.z1 + .4) continue; if ((s.dr || []).some(d => y < w.h(x, z) + 2.5 && hyp(d[0] - x, d[1] - z) < 2.2)) continue; if (clearAt(w, x, z, y, a + .15, b + .15)) fn(x, z); } };
     if (!sk && !['lobby', 'armory', 'evid', 'term'].includes(q.k) && !s.openPlan && R.ch(.3)) { // 低畫質：部分房間留空，省記憶體。高畫質改用獨立亂數擺設，讓各畫質的隔間與門位置一致
-      if (['low', 'mid'].includes(CFG.q)) return; w.R = RNG(Math.abs(Math.round(q.x0 * 131 + q.z0 * 977 + y * 53)) + 7); try { return fu1(w, q, y, st, s, f, 1); } finally { w.R = R; }
+      if (['low', 'mid'].includes(WQ || CFG.q)) return; w.R = RNG(Math.abs(Math.round(q.x0 * 131 + q.z0 * 977 + y * 53)) + 7); try { return fu1(w, q, y, st, s, f, 1); } finally { w.R = R; }
     }
     switch (q.k) {
       case 'lib': grid(2.3, 2.1, .9, .23, (x, z) => PROP.shelf(w, x, y, z, 0, 1.8, 2.1, [.42, .32, .22]), 1.6); for (let i = 0; i < 2; i++) { const x = R.r(q.x0 + 2, q.x1 - 2), z = R.r(q.z0 + 2, q.z1 - 2); if (clearAt(w, x, z, y, 1, .9)) { PROP.table(w, x, y, z, 0); PROP.chair(w, x, y, z + .7, PI); } } return;

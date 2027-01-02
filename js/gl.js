@@ -5,7 +5,7 @@ const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
-const hyp = Math.hypot;
+const hyp = (a, b, c) => c === undefined ? Math.sqrt(a * a + b * b) : Math.sqrt(a * a + b * b + c * c);
 function RNG(seed) { let s = seed >>> 0 || 1; const f = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.r = (a, b) => a + (b - a) * f(); f.i = (a, b) => Math.floor(a + (b - a + 1) * f()); f.pick = a => a[Math.floor(f() * a.length)]; f.ch = p => f() < p; return f; }
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -95,7 +95,7 @@ uniform mat4 uModel;
 uniform mat4 uBones[16];
 #endif
 #ifdef GRASS
-uniform sampler2D uHgt,uSplat;uniform float uMap;uniform float uGR;uniform float uGN;uniform float uHN;uniform float uWat;
+uniform sampler2D uHgt,uSplat;uniform float uMap;uniform float uGR;uniform float uGN;uniform float uHN;uniform float uWat;uniform vec3 uGB;
 #endif
 out vec3 vP;out vec3 vN;out vec2 vUV;out vec4 vC;flat out vec4 vM;
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -113,7 +113,7 @@ void main(){
  p+=aI.xyz;vC.rgb*=aJ.z;
 #endif
 #ifdef GRASS
- float gn=uGN;float id=float(gl_InstanceID);vec2 g=vec2(mod(id,gn),floor(id/gn));float st=2.*uGR/gn;
+ float gn=uGN;float id=float(gl_InstanceID);float gj=floor((id+.5)/uGB.z);vec2 g=vec2(id-gj*uGB.z,gj)+uGB.xy;float st=2.*uGR/gn;
  vec2 base=floor(uCam.xz/st)*st+(g-gn*.5)*st;vec2 k=floor(base/st+.5);base+=(vec2(hs(k),hs(k+91.7))-.5)*st*1.3;
  vec2 tuv=base/uMap+.5;vec4 sp=texture(uSplat,tuv);float dens=1.-max(sp.g*1.6,max(sp.r*.9,sp.b*.75));float keep=step(hs(k+5.1),dens*1.15-.12);
  float dist=distance(base,uCam.xz);float fd=smoothstep(uGR,uGR*.62,dist);float sc=(.45+.75*hs(k+3.3))*keep*fd*(.55+.65*sp.a);
@@ -124,6 +124,13 @@ void main(){
  vP=p;vN=n;gl_Position=uVP*vec4(p,1.);
 }`;
 const FS = `#version 300 es
+#ifdef LQ
+#define T0 3
+#define T1 2
+#else
+#define T0 5
+#define T1 4
+#endif
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler3D;precision highp sampler2DShadow;
 in vec3 vP;in vec3 vN;in vec2 vUV;in vec4 vC;flat in vec4 vM;
 uniform sampler2DArray uTA,uTN;
@@ -150,10 +157,10 @@ float shadow(vec3 p,vec3 n,float nl){
  float d=distance(p,uCam);vec3 q=p+n*(.03+.05*(1.-nl));
  vec3 s=(uSM0*vec4(q,1.)).xyz*.5+.5;vec2 e=abs(s.xy-.5);
  float r=ign(gl_FragCoord.xy)*6.283;mat2 R=mat2(cos(r),-sin(r),sin(r),cos(r));float sum=0.;
- if(max(e.x,e.y)<.48&&s.z<1.){float b=.0006;for(int i=0;i<5;i++){float a=float(i)*2.4,rr=sqrt((float(i)+.5)/5.)*1.9;sum+=texture(uS0,vec3(s.xy+R*vec2(cos(a),sin(a))*rr/uSTex,s.z-b));}return sum/5.;}
+ if(max(e.x,e.y)<.48&&s.z<1.){float b=.0006;for(int i=0;i<T0;i++){float a=float(i)*2.4,rr=sqrt((float(i)+.5)/float(T0))*1.9;sum+=texture(uS0,vec3(s.xy+R*vec2(cos(a),sin(a))*rr/uSTex,s.z-b));}return sum/float(T0);}
  q=p+n*.18;s=(uSM1*vec4(q,1.)).xyz*.5+.5;e=abs(s.xy-.5);if(max(e.x,e.y)>.495||s.z>1.)return 1.;
- for(int i=0;i<4;i++){float a=float(i)*2.4,rr=sqrt((float(i)+.5)/4.)*1.5;sum+=texture(uS1,vec3(s.xy+R*vec2(cos(a),sin(a))*rr/uSTex,s.z-.0008));}
- return mix(sum/4.,1.,smoothstep(.42,.495,max(e.x,e.y)));}
+ for(int i=0;i<T1;i++){float a=float(i)*2.4,rr=sqrt((float(i)+.5)/float(T1))*1.5;sum+=texture(uS1,vec3(s.xy+R*vec2(cos(a),sin(a))*rr/uSTex,s.z-.0008));}
+ return mix(sum/float(T1),1.,smoothstep(.42,.495,max(e.x,e.y)));}
 vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 alb,float ro,vec3 f0,float metal){
  float nl=max(dot(n,l),0.);if(nl<=0.)return vec3(0);vec3 h=normalize(v+l);float nv=max(dot(n,v),1e-3),nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
  float a=ro*ro,a2=a*a,dn=nh*nh*(a2-1.)+1.;float D=a2/(3.14159*dn*dn+1e-7);float k=(ro+1.);k=k*k/8.;float G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.);
@@ -163,7 +170,12 @@ void main(){
  vec3 V=normalize(uCam-vP);float dist=distance(uCam,vP);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 gN=N;
  vec3 alb;float ro,me=0.,ao=1.;float fl=vM.w;
 #ifdef TERRAIN
- vec2 uv=vP.xz;vec4 sp=texture(uSplat,uv/uMap+.5);float no=wn(uv*1.7)*.5+wn(uv*6.3)*.3+wn(uv*19.)*.2;
+ vec2 uv=vP.xz;vec4 sp=texture(uSplat,uv/uMap+.5);
+ #ifdef LQ
+ float no=wn(uv*1.7)*.6+wn(uv*7.1)*.4;
+ #else
+ float no=wn(uv*1.7)*.5+wn(uv*6.3)*.3+wn(uv*19.)*.2;
+ #endif
  sp.rgb=smoothstep(.5-.28,.5+.28,sp.rgb+(no-.5)*vec3(.7,.16,.8));
  vec4 w=vec4(1.-max(sp.r,max(sp.g,sp.b)),sp.r,sp.g,sp.b);w.y*=1.-w.z;w.w*=(1.-w.z)*(1.-w.y);w/=dot(w,vec4(1))+1e-4;
  vec3 al=vec3(0);vec4 nr=vec4(0);vec2 du=dFdx(uv),dv=dFdy(uv);
@@ -175,9 +187,17 @@ void main(){
  if(fl==1.||fl==3.){float lod=textureQueryLodX();if(t.a*(1.+lod*.28)<.42)discard;}
  vec4 tn=texture(uTN,vec3(vUV,vM.x));alb=t.rgb*t.rgb*vC.rgb*vC.rgb;ro=vM.y<24.?.06:clamp(tn.z*vM.y/128.,.04,1.);me=tn.w*vM.z/255.;
  if(fl==5.){vec2 q=vP.xz;float a=wn(q*.7+uT*.35)+.5*wn(q*1.9-uT*.5)+.25*wn(q*5.1+uT*.8),b=wn(q*.7+9.+uT*.3)+.5*wn(q*1.9+5.-uT*.45)+.25*wn(q*5.1+3.+uT*.7);N=normalize(vec3((a-.87)*.10,1.,(b-.87)*.10));ro=.05;me=0.;alb=vec3(.012,.018,.016);}
- else if(uGlass<.5&&vM.y>24.){vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 d1=dFdx(vUV),d2=dFdy(vUV);vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));vec2 nn=tn.xy*2.-1.;N=normalize(N+(T*nn.x+B*nn.y)*im);}
+ else if(uGlass<.5&&vM.y>24.
+ #ifdef LQ
+ &&fl!=1.
+ #endif
+ ){vec3 dp1=dFdx(vP),dp2=dFdy(vP);vec2 d1=dFdx(vUV),d2=dFdy(vUV);vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));vec2 nn=tn.xy*2.-1.;N=normalize(N+(T*nn.x+B*nn.y)*im);}
  #ifdef WORLD
+ #ifdef LQ
+ if(fl==0.){float g=wn(vP.xz*.45+vP.zy*.9+vP.x*.4);alb*=.74+.42*g;}
+ #else
  if(fl==0.){float g=wn(vP.xz*.45+vP.y*.3)*.6+wn(vP.zy*1.3+vP.x)*.4;alb*=.74+.42*g;if(abs(gN.y)<.5){float st=wn(vec2((vP.x+vP.z)*2.3,vP.y*.22));alb*=1.-.28*smoothstep(.5,.9,st);}}
+ #endif
  #endif
 #endif
  ro=mix(ro,ro*.42,uWet*(gN.y*.5+.5)*(1.-uIndoor));alb*=1.-.35*uWet*(1.-me);
@@ -336,6 +356,9 @@ class MB {
 }
 function earcut(p) { const n = p.length, V = [...Array(n).keys()], out = []; const ar = (a, b, c) => (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]); let g = 0; while (V.length > 3 && g++ < 2000) { let ok = false; for (let i = 0; i < V.length; i++) { const a = V[(i + V.length - 1) % V.length], b = V[i], c = V[(i + 1) % V.length]; if (ar(a, b, c) <= 1e-12) continue; let inn = false; for (const k of V) { if (k === a || k === b || k === c) continue; if (ar(a, b, k) >= -1e-12 && ar(b, c, k) >= -1e-12 && ar(c, a, k) >= -1e-12) { inn = true; break; } } if (inn) continue; out.push([a, b, c]); V.splice(i, 1); ok = true; break; } if (!ok) V.splice(0, 1); } if (V.length === 3) out.push(V); return out; }
 
+// 零件大小分級（公尺，面積開根號）
+const LBA = new Float32Array(24), LBB = new Float32Array(24);
+const LODS = [1.2, .8, .53, .35, .23, .15, .10, .067, .044, .030, .020, .013, .008];
 // ───────────────────────── 渲染器 ─────────────────────────
 const G = {
   init(canvas, q) {
@@ -344,9 +367,15 @@ const G = {
     this.P = {}; this.evao = gl.createVertexArray(); gl.enable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); this.scale = 1; this.decals = []; return this;
   },
   sh(t, s) { const gl = this.gl, o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; },
-  link(vs, fs) { const gl = this.gl, p = gl.createProgram(), a = this.sh(gl.VERTEX_SHADER, vs), b = this.sh(gl.FRAGMENT_SHADER, fs); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const e = (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p); throw new Error('Shader: ' + e.slice(0, 600)); } const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(p, i), k = q.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, q.name); } return { p, u }; },
-  prog(defs, kind = 'main') { const k = kind + defs; if (this.P[k]) return this.P[k]; const d = defs.split(' ').filter(Boolean).map(x => '#define ' + x + '\n').join(''); const ins = s => s.replace('#version 300 es\n', '#version 300 es\n' + d); return this.P[k] = this.link(ins(VS), ins(FS)); },
-  fsq(name, fs, z = '0.') { return this.P[name] || (this.P[name] = this.link(FSQ.replace('UZ', z), fs)); },
+  link0(vs, fs) { const gl = this.gl, p = gl.createProgram(), a = this.sh(gl.VERTEX_SHADER, vs), b = this.sh(gl.FRAGMENT_SHADER, fs); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); return { p, a, b }; },
+  fin(P) { const gl = this.gl, { p, a, b } = P; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const e = (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p); throw new Error('Shader: ' + e.slice(0, 600)); } const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(p, i), k = q.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, q.name); } return { p, u }; },
+  link(vs, fs) { return this.fin(this.link0(vs, fs)); },
+  src(defs) { const d = (this.q.lq ? 'LQ ' : '').concat(defs).split(' ').filter(Boolean).map(x => '#define ' + x + '\n').join(''); const ins = s => s.replace('#version 300 es\n', '#version 300 es\n' + d); return [ins(VS), ins(FS)]; },
+  warm() { const W = this.W = {}; this.gl.getExtension('KHR_parallel_shader_compile'); for (const d of ['WORLD', 'DYN', 'SKIN', 'INST', 'TERRAIN', 'GRASS', 'SHADOW WORLD CUT', 'SHADOW DYN CUT', 'SHADOW SKIN CUT', 'SHADOW INST CUT', 'DYN ICON DYNAMIC_IND']) W['main' + d] = this.link0(...this.src(d)); for (const [n, f, z] of [['ao', AOFS, '0.'], ['blur', BLFS, '0.'], ['down', DSFS, '0.'], ['up', USFS, '0.'], ['comp', COMPFS, '0.'], ['fx', FXFS, '0.'], ['sky', SKYFS, '1.']]) if (this.q.ao || (n !== 'ao' && n !== 'blur')) W[n] = this.link0(FSQ.replace('UZ', z), f); W.part = this.link0(PVS, PFS); },
+  take(k) { const w = this.W && this.W[k]; if (!w) return null; delete this.W[k]; return this.P[k] = this.fin(w); },
+  *ready() { for (const k in this.W || {}) { this.take(k); yield; } },
+  prog(defs, kind = 'main') { const k = kind + defs; return this.P[k] || this.take(k) || (this.P[k] = this.link(...this.src(defs))); },
+  fsq(name, fs, z = '0.') { return this.P[name] || this.take(name) || (this.P[name] = this.link(FSQ.replace('UZ', z), fs)); },
   tex2(w, h, i, f, t, data = null, fl = this.gl.LINEAR, wrap = this.gl.CLAMP_TO_EDGE) { const gl = this.gl, x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, fl); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, fl); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); return x; },
   fbo(c, d) { const gl = this.gl, f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); if (c) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0); if (d) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); return f; },
   // 產生所有程序材質
@@ -362,8 +391,22 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
     gl.deleteFramebuffer(f); for (const n in CANVTEX) { const im = CANVTEX[n](size); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tA); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, TX[n], size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, im.a); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tN); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, TX[n], size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, im.n); k++; yield k / 40; }
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tA); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tN); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.enable(gl.DEPTH_TEST); yield 1;
   },
+  // 把索引依「連續曲面的面積」由大到小分級（頂點不動），回傳 [索引, 各級累計數]
+  lodIdx(b) {
+    const I = b.idx, f = b.f, T = b.ni / 3, C = new Uint8Array(T), nc = LODS.length, cnt = new Int32Array(nc + 1); let s0 = 0, mx = -1, A = 0;
+    const end = e => { const q = Math.sqrt(A); let c = 0; while (c < nc && q < LODS[c]) c++; for (let t = s0; t < e; t++) C[t] = c; cnt[c] += e - s0; s0 = e; A = 0; };
+    for (let t = 0, k = 0; t < T; t++, k += 3) { const i = I[k], j = I[k + 1], l = I[k + 2]; if (t && i > mx && j > mx && l > mx) end(t); if (i > mx) mx = i; if (j > mx) mx = j; if (l > mx) mx = l; const a = i * 9, c = j * 9, d = l * 9, ux = f[c] - f[a], uy = f[c + 1] - f[a + 1], uz = f[c + 2] - f[a + 2], vx = f[d] - f[a], vy = f[d + 1] - f[a + 1], vz = f[d + 2] - f[a + 2], X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx; A += Math.sqrt(X * X + Y * Y + Z * Z) / 2; } end(T);
+    const L = new Int32Array(nc + 1), o = new Int32Array(nc + 1); let n = 0; for (let c = 0; c <= nc; c++) { o[c] = n * 3; n += cnt[c]; L[c] = n * 3; } const S = b.n < 65536, O = S ? new Uint16Array(b.ni) : new Uint32Array(b.ni), mp = b.world ? new Uint32Array(T) : null; for (let t = 0, k = 0; t < T; t++, k += 3) { const c = C[t], q = o[c]; O[q] = I[k]; O[q + 1] = I[k + 1]; O[q + 2] = I[k + 2]; o[c] = q + 3; if (mp) mp[t] = q; } return [O, L, mp];
+  },
+  // 原本的索引範圍 [i0, n] 重新排序後落在哪些區段
+  runs(m, i0, n) { if (!m.mp) return [[i0, n]]; const q = [...m.mp.subarray(i0 / 3, (i0 + n) / 3)].sort((a, b) => a - b), R = []; for (const k of q) { const e = R[R.length - 1]; if (e && e[0] + e[1] === k) e[1] += 3; else R.push([k, 3]); } return R; },
+  // 從網格中移除這些區段（碎掉的玻璃、打開的箱門）
+  hide(m, R) { const gl = this.gl, A = m.it === gl.UNSIGNED_SHORT ? Uint16Array : Uint32Array; gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bufs[1]); for (const [o, n] of R) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, o * A.BYTES_PER_ELEMENT, new A(n)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); },
+  // 小於 s 公尺的零件不畫：回傳要畫的索引數
+  lod(m, s) { const L = m.L; if (!L || s < LODS[LODS.length - 1]) return m.n; let c = 0; while (c < LODS.length && LODS[c] > s) c++; return L[c]; },
   mesh(b, inst, usage) {
-    const gl = this.gl, m = { n: b.ni, vao: gl.createVertexArray(), bufs: [] }; gl.bindVertexArray(m.vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 9), usage || gl.STATIC_DRAW); this.attr(); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx.subarray(0, b.ni), gl.STATIC_DRAW); m.bufs.push(vb, ib); m.vb = vb;
+    const LI = !inst && !usage && b.ni > 900 ? this.lodIdx(b) : null, ix = LI ? LI[0] : b.n < 65536 ? Uint16Array.from(b.idx.subarray(0, b.ni)) : b.idx.subarray(0, b.ni);
+    const gl = this.gl, m = { n: b.ni, L: LI && LI[1], mp: LI && LI[2], it: ix.BYTES_PER_ELEMENT === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, vao: gl.createVertexArray(), bufs: [] }; gl.bindVertexArray(m.vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, b.f.subarray(0, b.n * 9), usage || gl.STATIC_DRAW); this.attr(); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); m.bufs.push(vb, ib); m.vb = vb;
     if (inst) { const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, inst, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(6, 1); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(7, 1); m.ib = nb; m.bufs.push(nb); m.cnt = inst.length / 8; } gl.bindVertexArray(null); const B = b.bounds(); m.bb = B; m.ctr = vmul(vadd(B[0], B[1]), .5); m.rad = hyp(...vsub(B[1], B[0])) / 2; return m;
   },
   attr() { const gl = this.gl; const A = (i, n, t, nm, o) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, nm, STRIDE, o); }; A(0, 3, gl.FLOAT, false, 0); A(1, 4, gl.BYTE, true, 12); A(2, 2, gl.FLOAT, false, 16); A(3, 4, gl.UNSIGNED_BYTE, true, 24); A(4, 4, gl.UNSIGNED_BYTE, false, 28); A(5, 4, gl.UNSIGNED_BYTE, false, 32); },
@@ -384,49 +427,63 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
     const gl = this.gl, u = P.u, e = S.env; gl.useProgram(P.p); const f = (n, v) => u[n] !== undefined && gl.uniform1f(u[n], v), v3 = (n, v) => u[n] !== undefined && gl.uniform3fv(u[n], v), t = (n, v) => u[n] !== undefined && gl.uniform1i(u[n], v), m = (n, v) => u[n] !== undefined && gl.uniformMatrix4fv(u[n], false, v);
     m('uVP', S.vp); v3('uCam', S.cam); f('uT', S.t); v3('uSun', e.sun); v3('uSunC', e.sunC); v3('uZen', e.zen); v3('uHor', e.hor); v3('uGnd', e.gnd); f('uWet', e.wet || 0); f('uFog', e.fog); f('uMap', S.map || 400); f('uAmb', e.amb); f('uIndoor', S.indoor || 0); m('uSM0', this.sM[0]); m('uSM1', this.sM[1]); f('uSTex', this.ssz); f('uGlass', 0); f('uExpo', e.expo);
     t('uTA', 0); t('uTN', 1); t('uS0', 2); t('uS1', 3); t('uCov', 4); t('uVol', 5); t('uSplat', 6); t('uHgt', 7); if (u.uVolS !== undefined) gl.uniform4fv(u.uVolS, S.volS || [0, 1, 0, 0]);
-    const L = S.lights || []; t('uLNum', Math.min(6, L.length)); if (u.uLP !== undefined) { const a = new Float32Array(24), b = new Float32Array(24); L.slice(0, 6).forEach((l, i) => { a.set([l.p[0], l.p[1], l.p[2], l.r], i * 4); b.set([l.c[0], l.c[1], l.c[2], 0], i * 4); }); gl.uniform4fv(u.uLP, a); gl.uniform4fv(u.uLC, b); }
+    const L = S.lights || []; t('uLNum', Math.min(6, L.length)); if (u.uLP !== undefined) { const a = LBA, b = LBB, n = Math.min(6, L.length); for (let i = 0; i < n; i++) { const l = L[i], k = i * 4; a[k] = l.p[0]; a[k + 1] = l.p[1]; a[k + 2] = l.p[2]; a[k + 3] = l.r; b[k] = l.c[0]; b[k + 1] = l.c[1]; b[k + 2] = l.c[2]; } if (n) { gl.uniform4fv(u.uLP, a); gl.uniform4fv(u.uLC, b); } }
     const sp = S.spot; if (u.uSpP !== undefined) { gl.uniform4fv(u.uSpP, sp ? [...sp.p, 0] : [0, 0, 0, 0]); gl.uniform4fv(u.uSpD, sp ? [...sp.d, sp.cos] : [0, 0, 1, 1]); gl.uniform3fv(u.uSpC, sp ? sp.c : [0, 0, 0]); }
     if (u.uTL !== undefined && S.tl) { gl.uniform4fv(u.uTL, S.tl); v3('uTint', S.tint); } f('uHN', S.hn || 100); f('uWat', S.water === undefined || S.water === null ? -999 : S.water); f('uGR', this.q.grassR); f('uGN', this.q.grassN);
   },
-  draw(m) { const gl = this.gl; gl.bindVertexArray(m.vao); m.cnt !== undefined ? m.cnt && gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, m.cnt) : gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); this.dc++; this.tri += m.n / 3 * (m.cnt === undefined ? 1 : m.cnt); },
+  draw(m, k = m.n) { if (!k) return; const gl = this.gl; gl.bindVertexArray(m.vao); if (m.cnt !== undefined) { if (!m.cnt) return; gl.drawElementsInstanced(gl.TRIANGLES, k, m.it, 0, m.cnt); this.tri += k / 3 * m.cnt; } else { gl.drawElements(gl.TRIANGLES, k, m.it, 0); this.tri += k / 3; } this.dc++; },
   frustum(vp) { const p = []; for (const [s, i] of [[1, 0], [-1, 0], [1, 1], [-1, 1], [1, 2], [-1, 2]]) { const a = vp[3] + s * vp[i], b = vp[7] + s * vp[4 + i], c = vp[11] + s * vp[8 + i], d = vp[15] + s * vp[12 + i], l = hyp(a, b, c); p.push([a / l, b / l, c / l, d / l]); } return p; },
   vis: (F, c, r) => { for (const p of F) if (p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -r) return false; return true; },
   /* S: {env,cam,fwd,rt,up,fov,t,map, world:[mesh], inst:[mesh], terrain:[mesh], glass:[mesh], dyn:[{m,mat}], skin:[{m,bones,ctr}], view:[{m,mat}], vfov, parts, lights, spot, post} */
-  scene(S, fb, W, H) {
+  scene(S, fb, W, H, main) {
     const gl = this.gl;
     // 主場景
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.depthRange(.06, 1); const F = this.frustum(S.vp); const fz = Math.max(1, hyp(S.vp[1], S.vp[5], S.vp[9]) / 1.7), far = (m, d) => hyp(m.ctr[0] - S.cam[0], m.ctr[2] - S.cam[2]) - m.rad < d * fz;
-    let P = this.prog('WORLD'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const m of S.world) if (this.vis(F, m.ctr, m.rad) && (!m.maxd || far(m, m.maxd))) this.draw(m);
-    P = this.prog('DYN'); this.common(P, S); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); }
-    if (S.skin.length) { P = this.prog('SKIN'); this.common(P, S); for (const d of S.skin) if (this.vis(F, d.ctr, 1.4)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.clearDepth(1); gl.depthRange(0, 1); gl.clear(gl.DEPTH_BUFFER_BIT); if (main) this.viewm(S); gl.enable(gl.CULL_FACE); gl.depthRange(.06, 1); const F = this.frustum(S.vp), c = S.cam; const fz = Math.max(1, hyp(S.vp[1], S.vp[5], S.vp[9]) / 1.7), far = (m, d) => hyp(m.ctr[0] - S.cam[0], m.ctr[2] - S.cam[2]) - m.rad < d * fz;
+    // px：距離 1 公尺處，小於此尺寸的零件不到約一個像素
+    const px = (this.q.px || 1.2) * 2 / (H * hyp(S.vp[1], S.vp[5], S.vp[9])), dist = (x, r) => Math.max(0, Math.sqrt((x[0] - c[0]) ** 2 + (x[1] - c[1]) ** 2 + (x[2] - c[2]) ** 2) - r);
+    let P = this.prog('WORLD'); this.common(P, S); gl.disable(gl.CULL_FACE); const V = this.near(S.world, F, c, m => !m.maxd || far(m, m.maxd)); for (const m of V) this.draw(m, this.lod(m, m.dd * px));
+    P = this.prog('DYN'); this.common(P, S); for (const d of S.dyn) { const b = this.ball(d); if (!this.vis(F, b, b[3])) continue; const D = dist(b, b[3]); if (b[3] * 2 < D * px) continue; gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m, this.lod(d.m, D * px / b[4])); }
+    if (S.skin.length) { P = this.prog('SKIN'); this.common(P, S); for (const d of S.skin) if (this.vis(F, d.ctr, 1.4)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m, this.lod(d.m, dist(d.ctr, 1.1) * px)); } }
     if (S.inst.length) { P = this.prog('INST'); this.common(P, S); for (const m of S.inst) if (this.vis(F, m.ictr, m.irad)) this.draw(m); }
-    if (S.terrain) { P = this.prog('TERRAIN'); this.common(P, S); gl.enable(gl.CULL_FACE); for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) this.draw(m); gl.disable(gl.CULL_FACE); }
-    if (S.grass && this.q.grassN) { P = this.prog('GRASS'); this.common(P, S); S.grass.cnt = this.q.grassN * this.q.grassN; this.draw(S.grass); }
+    if (S.terrain) { P = this.prog('TERRAIN'); this.common(P, S); gl.enable(gl.CULL_FACE); for (const m of this.near(S.terrain, F, c)) m.T ? this.drawT(m, m.E[3] < m.dd * px * 1.5 ? 3 : m.E[2] < m.dd * px * 1.5 ? 2 : m.E[1] < m.dd * px * 1.5 ? 1 : 0) : this.draw(m); gl.disable(gl.CULL_FACE); }
+    if (S.grass && this.q.grassN) { const B = this.gbox(S); if (B) { P = this.prog('GRASS'); this.common(P, S); gl.uniform3f(P.u.uGB, B[0], B[1], B[2]); S.grass.cnt = B[2] * B[3]; this.draw(S.grass); } }
     if (S.decal && S.decal.n) { P = this.prog('WORLD'); this.common(P, S); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -6); this.draw(S.decal); gl.disable(gl.POLYGON_OFFSET_FILL); }
     // 天空
     P = this.fsq('sky', SKYFS, '1.'); gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uIVP, false, M4.inv(S.vp)); gl.uniform3fv(P.u.uCam, S.cam); gl.uniform1f(P.u.uT, S.t); gl.uniform1f(P.u.uCloud, S.env.cloud); gl.uniform1f(P.u.uNight, S.env.night ? 1 : 0); for (const [k, v] of [['uSun', 'sun'], ['uSunC', 'sunC'], ['uZen', 'zen'], ['uHor', 'hor'], ['uGnd', 'gnd']]) gl.uniform3fv(P.u[k], S.env[v]); gl.depthFunc(gl.LEQUAL); gl.depthRange(1, 1); gl.depthMask(false); gl.bindVertexArray(this.evao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthRange(.06, 1); gl.depthFunc(gl.LESS);
     // 玻璃與粒子
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); if (S.glass && S.glass.length) { P = this.prog('WORLD'); this.common(P, S); gl.uniform1f(P.u.uGlass, 1); for (const m of S.glass) if (this.vis(F, m.ctr, m.rad)) this.draw(m); }
-    if (S.parts && S.parts.n) { const q = S.parts; if (!this.pv) { this.pv = gl.createVertexArray(); gl.bindVertexArray(this.pv); this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, q.data.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); } } gl.bindVertexArray(this.pv); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q.data.subarray(0, q.n * 12)); P = this.P.part || (this.P.part = this.link(PVS, PFS)); gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, S.vp); gl.uniform3fv(P.u.uRt, S.rt); gl.uniform3fv(P.u.uUp, S.up); gl.uniform3fv(P.u.uLit, vadd(vmul(S.env.sunC, .12), vmul(vlerp(S.env.hor, S.env.zen, .4), .9))); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.n); } gl.disable(gl.BLEND); gl.depthMask(true);
+    if (S.parts && S.parts.n) { const q = S.parts; if (!this.pv) { this.pv = gl.createVertexArray(); gl.bindVertexArray(this.pv); this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, q.data.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(i, 1); } } gl.bindVertexArray(this.pv); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q.data.subarray(0, q.n * 12)); P = this.P.part || this.take('part') || (this.P.part = this.link(PVS, PFS)); gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, S.vp); gl.uniform3fv(P.u.uRt, S.rt); gl.uniform3fv(P.u.uUp, S.up); gl.uniform3fv(P.u.uLit, vadd(vmul(S.env.sunC, .12), vmul(vlerp(S.env.hor, S.env.zen, .4), .9))); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.n); } gl.disable(gl.BLEND); gl.depthMask(true);
+  },
+  // 第一人稱模型：最先畫，擋住的場景像素就不必計算
+  viewm(S) { const gl = this.gl; if (S.view && S.view.length) { gl.depthRange(0, .05); let P; const asp = this.w / this.h, view = S.viewM, vp = S.vp, sp0 = S.spot; S.spot = null; S.vp = M4.mul(M4.persp(S.vfov, asp, .015, 10), view); P = this.prog('DYN'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const d of S.view) { if (d.bones || d.m.hp) continue; gl.uniformMatrix4fv(P.u.uModel, false, d.mat); gl.uniform1f(P.u.uGlass, 0); this.draw(d.m); } if (S.view.some(d => d.bones)) { P = this.prog('SKIN'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const d of S.view) if (d.bones) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); gl.uniform1f(P.u.uGlass, 0); this.draw(d.m); } } gl.depthRange(0, 1); S.vp = vp; S.spot = sp0; } },
+  // 可見清單，由近到遠
+  near(L, F, c, ok) { const V = []; for (const m of L) { if (!this.vis(F, m.ctr, m.rad) || (ok && !ok(m))) continue; const a = m.bb, x = Math.max(a[0][0] - c[0], 0, c[0] - a[1][0]), y = Math.max(a[0][1] - c[1], 0, c[1] - a[1][1]), z = Math.max(a[0][2] - c[2], 0, c[2] - a[1][2]); m.dd = Math.sqrt(x * x + y * y + z * z); V.push(m); } return V.sort((a, b) => a.dd - b.dd); },
+  // 物件的世界包圍球 [x,y,z,半徑,縮放]
+  ball(d) { if (d.B) return d.B; const M = d.mat, c = d.m.ctr, s = Math.sqrt(M[0] * M[0] + M[1] * M[1] + M[2] * M[2]) || 1; return d.B = [M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12], M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13], M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14], d.m.rad * s, s]; },
+  // 地形：遠處改用 4 公尺、8 公尺的粗網格（四周加裙邊補縫）
+  drawT(m, l) { const gl = this.gl, t = m.T[l]; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, t[1], m.it, t[0]); this.dc++; this.tri += t[1] / 3; },
+  // 草地：格網中落在視野扇形內的矩形 [i0, j0, 寬, 高]
+  gbox(S) {
+    const n = this.q.grassN, R = this.q.grassR, st = 2 * R / n, c = S.cam, f = S.fwd, ty = Math.tan(S.fov / 2), tx = ty * this.w / this.h; let x0 = 0, x1 = 0, z0 = 0, z1 = 0; const fl = hyp(f[0], f[2]); let full = fl < .15, am = 0; const fa = Math.atan2(f[2], f[0]);
+    if (!full) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = f[0] + S.rt[0] * tx * i + S.up[0] * ty * j, z = f[2] + S.rt[2] * tx * i + S.up[2] * ty * j; if (x * f[0] + z * f[2] < .08 * fl) { full = true; break; } let a = Math.atan2(z, x) - fa; a = Math.abs(a - TAU * Math.round(a / TAU)); am = Math.max(am, a); } if (full) return [0, 0, n, n];
+    am += .05; for (let k = -8; k <= 8; k++) { const a = fa + am * k / 8, x = Math.cos(a) * R * 1.03, z = Math.sin(a) * R * 1.03; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } const q = (v, e) => clamp(Math.floor((v + e) / st + n / 2), 0, n), e = .8 + st * 1.7, i0 = q(x0, -e), j0 = q(z0, -e), i1 = Math.min(n, q(x1, e) + 1), j1 = Math.min(n, q(z1, e) + 1); return i1 > i0 && j1 > j0 ? [i0, j0, i1 - i0, j1 - j0] : null;
   },
   render(S) {
-    const gl = this.gl, W = this.w, H = this.h, asp = W / H; this.dc = 0; this.tri = 0; const tanv = Math.tan(S.fov / 2); const view = M4.inv(basis(S.rt, S.up, vmul(S.fwd, -1), S.cam)); const pr = M4.persp(S.fov, asp, .12, 1400); S.vp = M4.mul(pr, view);
+    const gl = this.gl, W = this.w, H = this.h, asp = W / H; this.dc = 0; this.tri = 0; const tanv = Math.tan(S.fov / 2); const view = M4.inv(basis(S.rt, S.up, vmul(S.fwd, -1), S.cam)); const pr = M4.persp(S.fov, asp, .12, 1400); S.vp = M4.mul(pr, view); S.viewM = view; for (const d of S.dyn) d.B = null;
     for (const [i, t, k] of [[0, this.tA, gl.TEXTURE_2D_ARRAY], [1, this.tN, gl.TEXTURE_2D_ARRAY], [4, S.cov, gl.TEXTURE_2D], [5, S.vol, gl.TEXTURE_3D], [6, S.splat, gl.TEXTURE_2D], [7, S.hgt, gl.TEXTURE_2D]]) this.bindTex(i, t || null, k);
     // 陰影
     this.fr = (this.fr || 0) + 1; gl.colorMask(false, false, false, false); gl.disable(gl.BLEND); this.bindTex(2, null); this.bindTex(3, null);
     for (let i = 0; i < 2; i++) {
-      if (i === 1 && this.fr % 6 !== 1 && !S.fresh) continue; const R = i ? this.q.shR1 : this.q.shR0, D = 260; const L = S.env.sun, z = L, x = vnorm(vcross(Math.abs(L[1]) > .99 ? [1, 0, 0] : [0, 1, 0], z)), y = vcross(z, x); let c = vadd(S.cam, vmul([S.fwd[0], 0, S.fwd[2]], R * .55)); const tx = 2 * R / this.ssz; const a = Math.round(vdot(c, x) / tx) * tx, b = Math.round(vdot(c, y) / tx) * tx, d = Math.round(vdot(c, z)); c = vadd(vadd(vmul(x, a), vmul(y, b)), vmul(z, d)); const lv = M4.inv(basis(x, y, z, vadd(c, vmul(z, D)))); const lp = M4.ortho(R, R, 1, D * 2); const vp = M4.mul(lp, lv); this.sM[i] = vp; const F = this.frustum(vp);
+      if (!S.fresh && (i ? this.fr % (this.q.shF || 6) !== 1 : this.q.shN && this.fr % 2)) continue; const R = i ? this.q.shR1 : this.q.shR0, D = 260; const L = S.env.sun, z = L, x = vnorm(vcross(Math.abs(L[1]) > .99 ? [1, 0, 0] : [0, 1, 0], z)), y = vcross(z, x); let c = vadd(S.cam, vmul([S.fwd[0], 0, S.fwd[2]], R * .55)); const tx = 2 * R / this.ssz; const a = Math.round(vdot(c, x) / tx) * tx, b = Math.round(vdot(c, y) / tx) * tx, d = Math.round(vdot(c, z)); c = vadd(vadd(vmul(x, a), vmul(y, b)), vmul(z, d)); const lv = M4.inv(basis(x, y, z, vadd(c, vmul(z, D)))); const lp = M4.ortho(R, R, 1, D * 2); const vp = M4.mul(lp, lv); this.sM[i] = vp; const F = this.frustum(vp);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.sF[i]); gl.viewport(0, 0, this.ssz, this.ssz); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.disable(gl.CULL_FACE); const s2 = { ...S, vp };
-      let P = this.prog('SHADOW WORLD CUT'); this.common(P, s2); for (const m of S.world) if (!m.maxd && this.vis(F, m.ctr, m.rad)) this.draw(m); if (S.terrain && i) for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) this.draw(m);
+      let P = this.prog('SHADOW WORLD CUT'); this.common(P, s2); const sm = tx * 1.5; for (const m of S.world) if (!m.maxd && this.vis(F, m.ctr, m.rad)) this.draw(m, this.lod(m, sm)); if (S.terrain && i) for (const m of S.terrain) if (this.vis(F, m.ctr, m.rad)) m.T ? this.drawT(m, 0) : this.draw(m);
       P = this.prog('SHADOW INST CUT'); this.common(P, s2); for (const m of S.inst) if (m.cast !== 0 && this.vis(F, m.ictr, m.irad) && (i || !m.far)) this.draw(m);
-      P = this.prog('SHADOW DYN CUT'); this.common(P, s2); for (const d of S.dyn) { gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m); } if (S.skin.length) { P = this.prog('SHADOW SKIN CUT'); this.common(P, s2); for (const d of S.skin) if (!d.self && this.vis(F, d.ctr, 1.5)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m); } } gl.disable(gl.POLYGON_OFFSET_FILL);
+      P = this.prog('SHADOW DYN CUT'); this.common(P, s2); for (const d of S.dyn) { const b = this.ball(d); if (b[3] < (i ? .3 : .03) || !this.vis(F, b, b[3])) continue; gl.uniformMatrix4fv(P.u.uModel, false, d.mat); this.draw(d.m, this.lod(d.m, sm / b[4])); } if (S.skin.length) { P = this.prog('SHADOW SKIN CUT'); this.common(P, s2); for (const d of S.skin) if (!d.self && this.vis(F, d.ctr, 1.5)) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); this.draw(d.m, this.lod(d.m, sm)); } } gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     gl.colorMask(true, true, true, true); this.bindTex(2, this.sT[0]); this.bindTex(3, this.sT[1]);
     // 瞄準鏡畫中畫：鏡內另以高倍率渲染到小型緩衝區
     const lens = S.lens && S.lens.k > .01 ? S.lens : null; if (lens) { const Z = clamp(Math.ceil(lens.r * 2 * H * 1.25 / 32) * 32, 128, 896); if (!this.zN || this.zN !== Z) { if (this.zN) { gl.deleteTexture(this.zT); gl.deleteRenderbuffer(this.zD); gl.deleteFramebuffer(this.zF); } this.zN = Z; gl.activeTexture(gl.TEXTURE12); this.zT = this.tex2(Z, Z, ...(this.hdr ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE])); this.zF = this.fbo(this.zT); this.zD = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.zD); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, Z, Z); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.zD); } gl.enable(gl.DEPTH_TEST); this.scene({ ...S, fov: lens.fov, vp: M4.mul(M4.persp(lens.fov, 1, .12, 1400), view) }, this.zF, Z, Z); gl.depthRange(0, 1); }
-    this.scene(S, this.fS || this.fM, W, H); let P;
-    // 第一人稱模型
-    if (S.view && S.view.length) { gl.depthRange(0, .05); const vp = S.vp, sp0 = S.spot; S.spot = null; S.vp = M4.mul(M4.persp(S.vfov, asp, .015, 10), view); P = this.prog('DYN'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const d of S.view) { if (d.bones || d.m.hp) continue; gl.uniformMatrix4fv(P.u.uModel, false, d.mat); gl.uniform1f(P.u.uGlass, 0); this.draw(d.m); } if (S.view.some(d => d.bones)) { P = this.prog('SKIN'); this.common(P, S); gl.disable(gl.CULL_FACE); for (const d of S.view) if (d.bones) { gl.uniformMatrix4fv(P.u.uBones, false, d.bones); gl.uniform1f(P.u.uGlass, 0); this.draw(d.m); } } gl.depthRange(0, 1); S.vp = vp; S.spot = sp0; } gl.depthRange(0, 1);
+    this.scene(S, this.fS || this.fM, W, H, 1); gl.depthRange(0, 1); let P;
     if (this.fS) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fS); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fM); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
     // 後處理
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.evao); const Q = (p, f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.useProgram(p.p); }, T = (p, n, u, t) => { this.bindTex(u, t); gl.uniform1i(p.u[n], u); }, go = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -443,8 +500,8 @@ void main(){vec3 c,d;float h,r,m,hx,hy,q,w;M(uv,c,h,r,m);float e=1./uS;M(uv+vec2
   },
 };
 const QUAL = {
-  low: { name: '低', tex: 512, aniso: 2, msaa: 0, ao: 0, sh: 1024, shR0: 16, shR1: 70, grassR: 15, grassN: 44, res: .62, leaf: .5 },
-  mid: { name: '中', tex: 512, aniso: 4, msaa: 0, ao: 1, sh: 2048, shR0: 16, shR1: 90, grassR: 24, grassN: 84, res: .8, leaf: .75 },
-  high: { name: '高', tex: 1024, aniso: 8, msaa: 0, ao: 1, sh: 2048, shR0: 15, shR1: 100, grassR: 34, grassN: 150, res: 1, leaf: 1 },
-  ultra: { name: '極致', tex: 1024, aniso: 16, msaa: 4, ao: 1, sh: 4096, shR0: 20, shR1: 130, grassR: 46, grassN: 220, res: 1.25, leaf: 1 },
+  low: { name: '低', tex: 512, aniso: 2, msaa: 0, ao: 0, sh: 1024, shR0: 16, shR1: 70, grassR: 15, grassN: 44, res: .62, leaf: .5, lq: 1, px: 1.6, shN: 1, shF: 10 },
+  mid: { name: '中', tex: 512, aniso: 4, msaa: 0, ao: 1, sh: 2048, shR0: 16, shR1: 90, grassR: 24, grassN: 84, res: .8, leaf: .75, px: 1.35, shN: 1, shF: 8 },
+  high: { name: '高', tex: 1024, aniso: 8, msaa: 0, ao: 1, sh: 2048, shR0: 15, shR1: 100, grassR: 34, grassN: 150, res: 1, leaf: 1, px: 1.1 },
+  ultra: { name: '極致', tex: 1024, aniso: 16, msaa: 4, ao: 1, sh: 4096, shR0: 20, shR1: 130, grassR: 46, grassN: 220, res: 1.25, leaf: 1, px: .8 },
 };

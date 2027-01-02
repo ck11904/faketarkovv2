@@ -18,7 +18,7 @@ function relief(w, o) {
 // ───── 植被密度 ─────
 {
   const sc = World.prototype.scatter; World.prototype.scatter = function (n, r, test, fn) {
-    const q = { low: .55, mid: .8, high: 1, ultra: 1.15 }[CFG.q] || 1, k = r >= 2.2 ? (n > 2500 ? 1.3 : 1.75) : r === 1 ? 2.5 : 1.3, m = Math.round(n * (1 + (k - 1) * q)), R = this.R; if (r !== 1) return sc.call(this, m, r, (x, z) => (!test || test(x, z)) && !this.doors.some(d => Math.abs(d.x - x) < 3.6 && Math.abs(d.z - z) < 3.6), fn); // 灌木成叢生長
+    const q = { low: .55, mid: .8, high: 1, ultra: 1.15 }[WQ || CFG.q] || 1, k = r >= 2.2 ? (n > 2500 ? 1.3 : 1.75) : r === 1 ? 2.5 : 1.3, m = Math.round(n * (1 + (k - 1) * q)), R = this.R; if (r !== 1) return sc.call(this, m, r, (x, z) => (!test || test(x, z)) && !this.doors.some(d => Math.abs(d.x - x) < 3.6 && Math.abs(d.z - z) < 3.6), fn); // 灌木成叢生長
     return sc.call(this, Math.round(m * .62), r, test, (x, z) => { fn(x, z); if (R.ch(.5)) for (let i = R.i(1, 2); i--;) { const a = R.r(0, TAU), d = R.r(.7, 1.9), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (!this.cell(X, Z).some(B => X > B.x0 - .5 && X < B.x1 + .5 && Z > B.z0 - .5 && Z < B.z1 + .5)) this.bush(X, Z); } });
   };
   for (const [k, R, N] of [['low', 17, 60], ['mid', 27, 112], ['high', 38, 190], ['ultra', 50, 270]]) { QUAL[k].grassR = R; QUAL[k].grassN = N; }
