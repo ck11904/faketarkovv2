@@ -5,7 +5,7 @@ const FOLD = { fakst: 'l', pt1: 'l', pt3: 'l', zhu: 'l', moeakx: 'l', uasak: 'l'
 const FOLDX = { f_t5000_stock: -11, f_axmc_stock: -11, f_dvl_stock: -11 }; // 底盤式槍托：只有握把後方那一段會折
 const foldOf = it => foldX(it) || ((it.parts || {}).stock in TELE ? 's' : null), foldX = it => { const P = it.parts || {}, a = P.stka && IT[P.stka]; if (!P.stock) return null; if (a) return a.m === 'fold' ? 'l' : null; const f = FOLD[P.stock] || null; return f === 'l' && (it.t === 'm249' || it.t === 'xm250') ? null : f; }; // 左側有彈鏈箱、右側有拉柄的機槍沒有空間折托
 // 伸縮槍托：可以縮短的公分數，0 表示推到緩衝管根部為止
-const TELE = Object.fromEntries('ctr sopmod e1 moestk bcmstk acsl ubr2 hkslim fm4stk mftmin sba3 strstk emod b5sop b5bravo viper1 mftutil mba3 lwrcstk ergof93 ddstk magdt glshock intraf fak12s'.split(' ').map(k => [k, 0]).concat([['ubr2', 3.3], ['ergof93', 3.3], ['cqbpdw', 8.5], ['fmcxs', 6], ['f_mp5_stock', 12.4], ['f_mp7_stock', 10], ['f_m1014_stock', 5.5]]));
+const TELE = Object.fromEntries('ctr sopmod e1 moestk bcmstk acsl ubr2 hkslim fm4stk mftmin sba3 strstk emod b5sop b5bravo viper1 mftutil mba3 lwrcstk ergof93 ddstk magdt glshock intraf fak12s'.split(' ').map(k => [k, 0]).concat([['ubr2', 3.3], ['ergof93', 3.3], ['cqbpdw', 8.5], ['fmcxs', 6], ['f_mp5_stock', 12.4], ['f_mp7_stock', 10], ['f_m200_stock', 7], ['f_m1014_stock', 5.5]]));
 const folded = it => !!(it.fd && IT[it.t].cat === 'gun' && foldOf(it));
 // 物品目前佔幾格（未旋轉）
 const idim = it => { const d = IT[it.t]; return it.fd && folded(it) ? { w: Math.max(2, d.w - 1), h: d.h } : d; };

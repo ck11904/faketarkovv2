@@ -3,7 +3,7 @@
 // 舉槍穩定度：零件各自的影響（點）
 const STBP = { stock: { prs: 9, mba: 8, wood: 6, sga: 6, a2: 6, ubr: 6, sopmod: 5, ctr: 4, std: 4, zhu: 4, cqr: 4, pt1: 3, ak12: 3, mcx: 2, m4: 2, tri: 1, min: 1, skel: 0, sba3: 0, pdw: -1, fac: 4, chas: 7 }, fg: { afg: 3, bipod: 2 }, grip: { hogue: 3, moe: 2, skel: -1, psl: 3, rub686: 3 } };
 for (const k in IT) { const p = IT[k]; if (p.cat !== 'part') continue; const T = STBP[p.slot]; p.stb = T ? (T[p.m] !== undefined ? T[p.m] : { fg: 5, stock: 3, grip: 0 }[p.slot]) : p.slot === 'pad' ? 2 : p.slot === 'muz' && p.sil ? -Math.round((p.L || 16) / 5) : p.slot === 'bar' && p.heavy ? 2 : p.slot === 'tac' ? -1 : p.slot === 'sight' ? (p.wt > .5 ? -2 : p.z > 1 ? -1 : 0) : 0; if (p.saw) p.stb = -4; }
-const BULL = new Set(['aug', 'p90', 'famas', 'mdr', 'mdr762', 'rfb', 'ash12', 'groza']);
+const BULL = new Set(['aug', 'p90', 'famas', 'mdr', 'mdr762', 'rfb', 'ash12', 'groza', 'l85a1']);
 const GSTB = {}, gunStb = t => GSTB[t] || (GSTB[t] = gunStats({ t, parts: FAC[t] || {}, d: 100, md: 100 }).stb.toFixed(0));
 const STBV = s => lerp(1.8, .42, clamp(s / 100)); // 換算成瞄準晃動倍率
 {
@@ -13,15 +13,22 @@ const STBV = s => lerp(1.8, .42, clamp(s / 100)); // 換算成瞄準晃動倍率
     const w = s.wt + (it.mag ? weight(it.mag) : 0); v += (d.pistol ? 9 : 17) * (1 - Math.exp(-w / (d.pistol ? .7 : 2))) - Math.max(0, w - (d.pistol ? 1.3 : 5)) * 4.5; v += (s.erg - 50) * .2; if (BULL.has(d.id)) v += 6; if (!P.hg && d.sl.hg) v -= 8; v = d.pistol ? 38 + (v - 40) * 1.6 : 56 + (v - 59) * 1.75 - (d.w - 4.4) * 3.2; s.stb = clamp(Math.round(v), 3, 97); return s;
   };
 }
+// 子彈的空氣阻力係數
+const BDRAG = am => SHOT(am.cal) ? (am.pel > 1 ? .0052 : .0026) : am.vel < 480 ? .0013 : .00075, CP_ON = () => typeof CP !== 'undefined' && CP.on;
 Object.assign(RD, {
   // 瞄準晃動倍率；有兩腳架時趴姿、蹲姿更穩
   swK() { const g = this.gs; return g && this.A ? STBV(g.stb) * (g.bip && this.p.st ? (this.p.st === 2 ? .45 : .75) : 1) : 1; },
-  // 子彈從槍口模型的位置射出：腰射沿槍管軸線；瞄準時瞄具已歸零到準星所指的距離，槍口方向交會在該點
+  // 歸零：槍口要抬高多少，子彈才會剛好在 L 公尺處落在準星上（含空氣阻力）；其他距離仍會偏高或偏低
+  zeroUp(am, L = 55) { let v = am.vel, vy = 0, x = 0, y = 0; const k = BDRAG(am), h = .008; for (let i = 0; i < 400 && x < L; i++) { const q = Math.min(1, (L - x) / (v * h)); vy -= 9.81 * (i ? h : h / 2); y += vy * h * q; x += v * h * q; const e = 1 / (1 + k * v * h); v *= e; vy *= e; } return -y / Math.max(1, x); },
+  // 遠處敵人的骨架（也就是畫面位置與命中範圍）：看得到的方向每格更新，其他方向隔格更新
+  farPose(a) { const f = this.fwd, x = a.pos[0] - this.p.pos[0], z = a.pos[2] - this.p.pos[2], L = hyp(x, z) || 1; a.fpz = (a.fpz || 0) + 1; return !f || CP_ON() || (x * f[0] + z * f[2]) / L > .4 || a.fpz % 3 === 0; },
+  // 子彈從槍口模型的位置射出：腰射沿槍管軸線；瞄準時槍口方向交會在準星所指的點，下墜量則只看玩家自己調的歸零距離
   bore() {
     const c = this.cam, w = this.w; if (!this.mzl) return { o: vadd(c, vmul(this.fwd, .12)), d: this.fwd }; const [m, d] = this.mzl, v = vsub(m, c), L = hyp(...v), n = vmul(v, 1 / L); let o = [...m];
     const h = w.ray(...c, ...n, L + .02, F_NOSHOT), near = this.ai.some(a => !(a.dead >= 1) && hitActor(a, c, n, L)); if (h || near) o = vadd(c, vmul(n, near ? .05 : Math.max(.05, h.t - .03))); // 槍口伸進牆裡或貼著人：退回看得到的位置
     const k = smooth(.55, .95, this.p.adsE); if (k <= 0) return { o, d }; const dt = this.dotDir(), f = dt || this.fwd; // 紅點瞄具：彈著點就是紅點指的地方
-    const r = w.ray(...c, ...f, 600, F_NOSHOT); let t = r ? r.t : 600; for (const a of this.ai) { if (a.dead >= 1) continue; const q = hitActor(a, c, f, t); if (q && q.t < t) t = q.t; } const g = vnorm(vsub(vadd(c, vmul(f, clamp(t, 2, 600))), o)); return { o, d: k >= 1 ? g : vnorm(vlerp(d, g, k)) };
+    const r = w.ray(...c, ...f, 600, F_NOSHOT); let t = r ? r.t : 600; for (const a of this.ai) { if (a.dead >= 1) continue; const q = hitActor(a, c, f, t); if (q && q.t < t) t = q.t; }
+    const g = vnorm(vsub(vadd(c, vmul(f, clamp(t, 2, 600))), o)); return { o, d: k >= 1 ? g : vnorm(vlerp(d, g, k)), z: lerp(50, this.zero(), k) };
   },
   // ───── 檢視武器 ─────
   inspect() { const g = this.curItem(); if (!g || !this.A || this.act || this.over || UI.open || this.p.vlt || this.mlk) return; this.inp.ads = false; this.adsTg = false; this.act = { k: 'insp', t: 0, d: this.A.pistol ? 3.3 : 3.9, s: {} }; },

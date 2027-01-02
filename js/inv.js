@@ -1,6 +1,6 @@
 'use strict';
 // ═════════ 物品實例、格狀容器、存檔 ═════════
-const VER = '1.12.0', SKEY = 'rustport_save_v1';
+const VER = '1.13.0', SKEY = 'rustport_save_v1';
 let UID = 1;
 const PL = ['pf', 'pb'];
 function mk(t, o = {}) { const d = IT[t], i = { id: UID++, t, x: 0, y: 0, r: 0 }; if (d.cat === 'ammo' || d.max) i.n = o.n || 1; if (d.cat === 'gun') { i.d = i.md = 100; i.parts = {}; i.as = 1; i.ch = null; if (d.fam === 'int') i.int = []; } if (d.cat === 'mag') i.ammo = []; if (d.dur) i.d = i.md = d.dur; if (d.g) i.g = d.g.map(() => []); if (d.cat === 'med') i.u = d.hp || d.uses; if (d.cat === 'drug' || d.cat === 'food' || d.cat === 'key') i.u = d.uses; return Object.assign(i, o); }
@@ -53,7 +53,7 @@ function gunSlots(it) {
   if (d.fam !== 'int') o.mag = { tag: d.fam }; return o;
 }
 // 長度 20 公分以內的步槍瞄具：大型轉輪的頂部導軌裝得下，也不會擋到擊錘
-const CSIGHT = new Set(['acog', 'ta11', 'bravo4', 'hamr', 'slx3', 'spitfire', 'elcan', 'ps320', 'hhs']);
+const CSIGHT = new Set(['acog', 'susat', 'ta11', 'bravo4', 'hamr', 'slx3', 'spitfire', 'elcan', 'ps320', 'hhs']);
 const partFits = (slot, tag, t) => { const p = IT[t]; return p.cat === 'part' && (p.slot === slot || (p.slot === 'rail' && (slot === 'railb' || slot === 'rails'))) && !!tag && (p.tag.includes(tag) || (slot === 'sight' && p.tag.includes('rail') && (tag === 'claw' || (tag === 'prs' || tag === 'prl') && p.z === 1 || tag === 'prl' && CSIGHT.has(t)))); };
 // 補上前握把／戰術裝置所需的導軌段
 const addRails = it => { const P = it.parts, hg = P.hg && IT[P.hg]; if (hg && ['mlok', 'moe'].includes(hg.m)) { if (P.fg && !P.railb) P.railb = 'mlr5'; if (P.tac && !P.rails) P.rails = 'mlr5'; } if (IT[it.t].clamp && !P.railb && (P.fg && !IT[it.t].sl.fg || P.tac && !IT[it.t].sl.tac)) P.railb = 'clampr'; return it; };
