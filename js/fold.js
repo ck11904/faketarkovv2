@@ -1,18 +1,21 @@
 'use strict';
-// ═════════ 折疊槍托：槍托繞鉸鏈收到機匣側面、上方或下方；佔格變短、操控變快、後座變大 ═════════
+// ═════════ 折疊與伸縮槍托：折疊式繞鉸鏈收到機匣側面、上方或下方；伸縮式沿緩衝管往前推短 ═════════
 // l 向左、r 向右、u 向下前方、t 翻到機匣上方
 const FOLD = { fakst: 'l', pt1: 'l', pt3: 'l', zhu: 'l', moeakx: 'l', uasak: 'l', akstri: 'l', galst: 'r', akmsst: 'u', fmcxs: 'l', fak12s: 'l', f_scarh_stock: 'r', f_ump_stock: 'r', f_g36c_stock: 'r', f_sa58_stock: 'r', f_mp9_stock: 'r', f_svdk_stock: 'r', f_asval_stock: 'l', f_sr3m_stock: 'l', f_pp91_stock: 'l', f_a9a91_stock: 'l', f_uzi_stock: 'u', f_toz_stock: 'u', f_t5000_stock: 'l', f_axmc_stock: 'l', f_dvl_stock: 'l', f_vector_stock: 'r', f_vector9_stock: 'r', vecdx: 'r', f_spas12_stock: 't' };
 const FOLDX = { f_t5000_stock: -11, f_axmc_stock: -11, f_dvl_stock: -11 }; // 底盤式槍托：只有握把後方那一段會折
-const foldOf = it => { const P = it.parts || {}, a = P.stka && IT[P.stka]; if (!P.stock) return null; if (a) return a.m === 'fold' ? 'l' : null; const f = FOLD[P.stock] || null; return f === 'l' && (it.t === 'm249' || it.t === 'xm250') ? null : f; }; // 左側有彈鏈箱、右側有拉柄的機槍沒有空間折托
+const foldOf = it => foldX(it) || ((it.parts || {}).stock in TELE ? 's' : null), foldX = it => { const P = it.parts || {}, a = P.stka && IT[P.stka]; if (!P.stock) return null; if (a) return a.m === 'fold' ? 'l' : null; const f = FOLD[P.stock] || null; return f === 'l' && (it.t === 'm249' || it.t === 'xm250') ? null : f; }; // 左側有彈鏈箱、右側有拉柄的機槍沒有空間折托
+// 伸縮槍托：可以縮短的公分數，0 表示推到緩衝管根部為止
+const TELE = Object.fromEntries('ctr sopmod e1 moestk bcmstk acsl ubr2 hkslim fm4stk mftmin sba3 strstk emod b5sop b5bravo viper1 mftutil mba3 lwrcstk ergof93 ddstk magdt glshock intraf fak12s'.split(' ').map(k => [k, 0]).concat([['ubr2', 3.3], ['ergof93', 3.3], ['cqbpdw', 8.5], ['fmcxs', 6], ['f_mp5_stock', 12.4], ['f_mp7_stock', 10], ['f_m1014_stock', 5.5]]));
 const folded = it => !!(it.fd && IT[it.t].cat === 'gun' && foldOf(it));
 // 物品目前佔幾格（未旋轉）
 const idim = it => { const d = IT[it.t]; return it.fd && folded(it) ? { w: Math.max(2, d.w - 1), h: d.h } : d; };
 {
   const g0 = gunParts; gunParts = it => { const o = g0(it); if (folded(it)) o.fd = foldOf(it); return o; };
-  const key = (m, i) => { let s = ''; for (let a = 0; a < 3; a++) { let q = 0; for (let e = 0; e < 3; e++) q += m.f[m.idx[i + e] * 9 + a]; s += Math.round(q * 2e4) + ','; } return s; };
+  // 三角形中心取整後合成一個整數當鍵值
+  const key = (m, i) => { const f = m.f, I = m.idx, a = I[i] * 9, b = I[i + 1] * 9, c = I[i + 2] * 9, q = k => Math.round((f[a + k] + f[b + k] + f[c + k]) * 2e4); return (q(2) + 8192) * 68719476736 + (q(1) + 131072) * 262144 + q(0) + 131072; };
   const b0 = buildGun; buildGun = (t, parts = {}) => { if (parts.stka && IT[parts.stka].grip && !parts.grip) parts = { ...parts, grip: 'fa2g' }; // 附握把座的轉接器：沒另外裝握把時也有基本握把
    
-    const m = parts.fd; if (!m) { const A = b0(t, parts); if (A.boltAct && A.bolt && !A.knob) { let z = 0; const b = A.bolt, f = b.f; for (let i = 0; i < b.n; i++) z = Math.max(z, f[i * 9 + 2]); const q = [0, 0, 0]; let n = 0; for (let i = 0; i < b.n; i++) if (f[i * 9 + 2] > z - .016) { n++; for (let e = 0; e < 3; e++) q[e] += f[i * 9 + e] * 100; } A.knob = q.map(v => v / n); } return A; } const P = { ...parts }; delete P.fd; const A = buildGun(t, P), Q = { ...P }; delete Q.stock; delete Q.stka; delete Q.pad; const C = b0(t, Q), b = A.body, H = new Set(), W = .01; for (let i = 0; i < C.body.ni; i += 3) H.add(key(C.body, i));
+    const m = parts.fd; if (m === 's') return teleGun(t, parts); if (!m) { const A = b0(t, parts); if (A.boltAct && A.bolt && !A.knob) { let z = 0; const b = A.bolt, f = b.f; for (let i = 0; i < b.n; i++) z = Math.max(z, f[i * 9 + 2]); const q = [0, 0, 0]; let n = 0; for (let i = 0; i < b.n; i++) if (f[i * 9 + 2] > z - .016) { n++; for (let e = 0; e < 3; e++) q[e] += f[i * 9 + e] * 100; } A.knob = q.map(v => v / n); } return A; } const P = { ...parts }; delete P.fd; const A = buildGun(t, P), Q = { ...P }; delete Q.stock; delete Q.stka; delete Q.pad; const C = b0(t, Q), b = A.body, H = new Set(), W = .01; for (let i = 0; i < C.body.ni; i += 3) H.add(key(C.body, i));
     // 槍托的三角形：有裝與沒裝的差集
     const T = [], rest = []; let hx = -1e9, lo = 1e9; for (let i = 0; i < b.ni; i += 3) { if (H.has(key(b, i))) { rest.push(i); continue; } T.push(i); for (let e = 0; e < 3; e++) { const x = b.f[b.idx[i + e] * 9]; hx = Math.max(hx, x); lo = Math.min(lo, x); } } if (!T.length) return A; const fx = FOLDX[P.stock]; const X = (fx !== undefined && !P.stka ? fx * W : hx - (P.stka ? 1.4 : .9) * W), cx = i => (b.f[b.idx[i] * 9] + b.f[b.idx[i + 1] * 9] + b.f[b.idx[i + 2] * 9]) / 3, mv = new Set(); for (const i of T) if (cx(i) < X) for (let e = 0; e < 3; e++) mv.add(b.idx[i + e]); // 共用頂點只在槍托內部
     const keep = new Set(); for (const i of T) if (cx(i) >= X) for (let e = 0; e < 3; e++) keep.add(b.idx[i + e]); for (const i of rest) for (let e = 0; e < 3; e++) keep.add(b.idx[i + e]); // 跨界三角形：另存一份頂點
@@ -23,6 +26,14 @@ const idim = it => { const d = IT[it.t]; return it.fd && folded(it) ? { w: Math.
     if (flip) for (const i of T) if (M.has(b.idx[i])) { const q = b.idx[i + 1]; b.idx[i + 1] = b.idx[i + 2]; b.idx[i + 2] = q; }
     const k = new GK(); k.steel(.34); if (m === 'l' || m === 'r') { k.R(X / W - .8, X / W + .7, -1.1, 1.0, Math.abs(z0) / W + .9, .25, z0 / W / 2); k.Y(X / W, z0 / W, .62, -1.5, 1.4, 20); } else k.Z(X / W, m === 't' ? (ry + .004) / W - .4 : -.5, .55, 3.0, 0, 20); b.append(k.done()); A.fold = m; return A;
   };
-  // 折起時：等於沒有槍托抵肩，但短小靈活
-  const s0 = gunStats; gunStats = it => { if (!it.fd || !folded(it)) return s0(it); const P = { ...it.parts }, W = ['stock', 'stka', 'pad'].reduce((a, k) => a + (P[k] ? IT[P[k]].wt : 0), 0); for (const k of ['stock', 'stka', 'pad']) delete P[k]; const g = s0({ ...it, fd: 0, parts: P }); g.wt += W; g.erg = clamp(g.erg + 6, 5, 100); return g; };
+  // 伸縮槍托縮短：找出槍托的三角形，托體往前平移；緩衝管不動（末端藏在托體裡），滑桿跟著縮短
+  const teleGun = (t, parts) => {
+    const P = { ...parts }; delete P.fd; const A = buildGun(t, P), Q = { ...P }; delete Q.stock; delete Q.pad; const C = buildGun(t, Q), b = A.body, H = new Set(), W = .01, f = b.f, N = b.n; for (let i = 0; i < C.body.ni; i += 3) H.add(key(C.body, i));
+    const R = [], SL = [], ST = []; let xo = -1e9, xf = -1e9, lo = 1e9, sx = -1e9, sl = 1e9; const tag = i => b.u[b.idx[i] * 36 + 33]; for (let i = 0; i < b.ni; i += 3) { const own = !H.has(key(b, i)), g = own ? tag(i) : 1; (g === 0 ? SL : g === 79 ? ST : R).push(b.idx[i], b.idx[i + 1], b.idx[i + 2]); if (own) for (let e = 0; e < 3; e++) { const x = f[b.idx[i + e] * 9]; if (g === 77) xo = Math.max(xo, x); else if (g === 79) { sx = Math.max(sx, x); sl = Math.min(sl, x); } else { xf = Math.max(xf, x); lo = Math.min(lo, x); } } } if (!SL.length) return A;
+    const T = (TELE[P.stock] || clamp((xo - xf) / W - 1.6, 1, 8)) * W, xt = lo + T + 1.5 * W, Ls = Math.max(1e-4, sx - sl), mv = (L, fn) => { for (const v of new Set(L)) fn(v * 9); };
+    for (let i = 0; i < b.ni; i += 3) if (tag(i) === 77 && !H.has(key(b, i))) for (let e = 0; e < 3; e++) { const o = b.idx[i + e] * 9; if (f[o] < xt) f[o] = xt; } mv(SL, o => { f[o] += T; }); mv(ST, o => { f[o] = sx - (sx - f[o]) * (Ls - T) / Ls; });
+    A.fold = 's'; A.tl = { T, sx, r: (Ls - T) / Ls, h: [(lo + Math.min(xf, lo + .14)) / 2 / W, 0], mesh() { const mk = I => { if (!I.length) return null; const q = new MB(1); q.f = f; q.n = N; q.idx = Uint32Array.from(I); q.ni = I.length; return G.mesh(q); }; return { b: mk(R), s: mk(SL), r: mk(ST) }; } }; return A;
+  };
+  // 折起時：等於沒有槍托抵肩，但短小靈活；縮短時仍可抵肩，只是貼腮與力臂變差
+  const s0 = gunStats; gunStats = it => { if (!it.fd || !folded(it)) return s0(it); if (foldOf(it) === 's') { const g = s0({ ...it, fd: 0 }); g.erg = clamp(g.erg + 4, 5, 100); g.rv *= 1.08; g.rh *= 1.06; g.hip = clamp(g.hip + 2, 2, 99); g.hip0 = clamp(g.hip0 + 2, 2, 99); g.vc = clamp(g.vc - 3, 2, 99); g.hc = clamp(g.hc - 3, 2, 99); return g; } const P = { ...it.parts }, W = ['stock', 'stka', 'pad'].reduce((a, k) => a + (P[k] ? IT[P[k]].wt : 0), 0); for (const k of ['stock', 'stka', 'pad']) delete P[k]; const g = s0({ ...it, fd: 0, parts: P }); g.wt += W; g.erg = clamp(g.erg + 6, 5, 100); return g; };
 }

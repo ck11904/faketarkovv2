@@ -1,6 +1,6 @@
 'use strict';
 // ═════════ 物品實例、格狀容器、存檔 ═════════
-const VER = '1.11.0', SKEY = 'rustport_save_v1';
+const VER = '1.12.0', SKEY = 'rustport_save_v1';
 let UID = 1;
 const PL = ['pf', 'pb'];
 function mk(t, o = {}) { const d = IT[t], i = { id: UID++, t, x: 0, y: 0, r: 0 }; if (d.cat === 'ammo' || d.max) i.n = o.n || 1; if (d.cat === 'gun') { i.d = i.md = 100; i.parts = {}; i.as = 1; i.ch = null; if (d.fam === 'int') i.int = []; } if (d.cat === 'mag') i.ammo = []; if (d.dur) i.d = i.md = d.dur; if (d.g) i.g = d.g.map(() => []); if (d.cat === 'med') i.u = d.hp || d.uses; if (d.cat === 'drug' || d.cat === 'food' || d.cat === 'key') i.u = d.uses; return Object.assign(i, o); }
@@ -24,6 +24,11 @@ const putRig = (s, it) => { const r = s.eq.rig; if (r) { const D = IT[r.t].g; fo
 const SECW = 2, SECH = 2, secOk = t => !IT[t].g;
 let carry = s => { const o = []; if (s.eq.rig) IT[s.eq.rig.t].g.forEach((g, i) => o.push({ items: s.eq.rig.g[i], w: g[0], h: g[1], k: 'rig' })); s.pock.forEach(p => o.push({ items: p, w: 1, h: 1, k: 'pock' })); o.push({ items: s.sec, w: SECW, h: SECH, k: 'sec' }); if (s.eq.pack) IT[s.eq.pack.t].g.forEach((g, i) => o.push({ items: s.eq.pack.g[i], w: g[0], h: g[1], k: 'pack' })); return o; };
 let stow = (s, it, ks = ['pock', 'rig', 'pack']) => { const C = carry(s); for (const k of ks) for (const c of C) if (c.k === k) { const own = s.eq[c.k]; if (own && contains(it, own)) continue; if (putIn(c.w, c.h, c.items, it)) return true; } return false; };
+const OVW = 60; // 超重門檻（公斤），負重技能會再往上加
+// 快速取用：換彈、裝填、投擲物與自動治療只認彈掛與口袋；健康頁、選單和快捷鍵可以用全身的藥品與飲食
+const QK = ['rig', 'pock'], qList = s => carry(s).filter(c => QK.includes(c.k)), qItems = s => qList(s).flatMap(c => c.items), isQk = (s, it) => qItems(s).includes(it);
+// 撿東西時的擺放順序：彈匣與管狀彈倉用的散彈先進彈掛，藥品與投擲物先進口袋，其他先進背包
+const stowK = (s, t) => { const d = IT[t]; if (d.cat === 'mag' || (d.cat === 'ammo' && ['g1', 'g2', 'pis'].some(k => s.eq[k] && IT[s.eq[k].t].fam === 'int' && IT[s.eq[k].t].cal === d.cal))) return ['rig', 'pock', 'pack']; return ['med', 'drug', 'gren'].includes(d.cat) ? ['pock', 'pack', 'rig'] : ['pack', 'pock', 'rig']; };
 // 尋找物品位置並移除
 let allLists = s => { const o = []; const rec = L => { o.push(L); L.forEach(i => (i.g || []).forEach(rec)); }; rec(s.stash); s.pock.forEach(rec); rec(s.sec); for (const k in s.eq) (s.eq[k] && s.eq[k].g || []).forEach(rec); return o; };
 function takeOut(s, it, extra = []) { for (const k in s.eq) if (s.eq[k] === it) { delete s.eq[k]; return { slot: k }; } const ex = []; const rec = L => { ex.push(L); L.forEach(i => (i.g || []).forEach(rec)); }; extra.forEach(rec); for (const L of [...allLists(s), ...ex]) { const i = L.indexOf(it); if (i >= 0) { L.splice(i, 1); return { list: L }; } } return null; }
